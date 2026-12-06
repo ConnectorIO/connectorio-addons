@@ -25,13 +25,19 @@ jobs:
       contents: write
     uses: 'connectorio/gh-actions-shared/.github/workflows/release.yml@master'
     secrets:
+      MAVEN_SECRETS: >-
+        {
+        "CI_RELEASE_USERNAME": ${{ toJSON(secrets.CI_RELEASE_USERNAME) }},
+        "CI_RELEASE_PASSWORD": ${{ toJSON(secrets.CI_RELEASE_PASSWORD) }}
+        }
       GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
       GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-      CI_RELEASE_USERNAME: ${{ secrets.CI_RELEASE_USERNAME }}
-      CI_RELEASE_PASSWORD: ${{ secrets.CI_RELEASE_PASSWORD }}
     with:
       openhab: true
-      server_id: 'co7io-public-releases'
+      mvn_credentials: |
+        co7io-public-releases:CI_RELEASE_USERNAME:CI_RELEASE_PASSWORD
+      mvn_server_origins: |
+        co7io-public-releases:https://repository.connectorio.cloud
       release_version: ${{ inputs.release_version }}
       development_version: ${{ inputs.development_version }}
       perform_version: ${{ inputs.perform_version }}

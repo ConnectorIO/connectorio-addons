@@ -42,11 +42,17 @@ jobs:
       contents: read
     uses: 'connectorio/gh-actions-shared/.github/workflows/maven.yml@master'
     secrets:
-      CI_DEPLOY_USERNAME: ${{ secrets.CI_DEPLOY_USERNAME }}
-      CI_DEPLOY_PASSWORD: ${{ secrets.CI_DEPLOY_PASSWORD }}
+      MAVEN_SECRETS: >-
+        {
+        "CI_DEPLOY_USERNAME": ${{ toJSON(secrets.CI_DEPLOY_USERNAME) }},
+        "CI_DEPLOY_PASSWORD": ${{ toJSON(secrets.CI_DEPLOY_PASSWORD) }}
+        }
     with:
       openhab: true
-      server_id: co7io-public-snapshots
+      mvn_credentials: |
+        co7io-public-snapshots:CI_DEPLOY_USERNAME:CI_DEPLOY_PASSWORD
+      mvn_server_origins: |
+        co7io-public-snapshots:https://repository.connectorio.cloud
       deploy: ${{ github.event.pull_request.head.repo.fork == false }}
       skip_test_publish: ${{ github.event.pull_request.head.repo.fork == true }}
       additional_profiles: 'thing4,openhab'
