@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ - Copyright (C) 2026-2026 ConnectorIO Sp. z o.o.
+ -
+ - Licensed under the Apache License, Version 2.0 (the "License");
+ - you may not use this file except in compliance with the License.
+ - You may obtain a copy of the License at
+ -
+ -     http://www.apache.org/licenses/LICENSE-2.0
+ -
+ - Unless required by applicable law or agreed to in writing, software
+ - distributed under the License is distributed on an "AS IS" BASIS,
+ - WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ - See the License for the specific language governing permissions and
+ - limitations under the License.
+ -
+ - SPDX-License-Identifier: Apache-2.0
+ -->
+<config-descriptions
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="https://openhab.org/schemas/config-description/v1.0.0 https://openhab.org/schemas/config-description-1.0.0.xsd">
+
+  <config-description uri="connectorio:clickhouse-persistence-service">
+    <parameter name="id" type="text" required="true">
+      <label>Identifier</label>
+      <description>Service identifier.</description>
+      <default>clickhouse</default>
+    </parameter>
+    <parameter name="label" type="text" required="true">
+      <label>Label</label>
+      <description>Label describing purpose or configuration of service.</description>
+      <default>ClickHouse persistence service</default>
+    </parameter>
+    <parameter name="url" type="text" required="true">
+      <label>URL</label>
+      <description>JDBC connection url, ie. jdbc:clickhouse://localhost:8123/default.</description>
+      <default>jdbc:clickhouse://localhost:8123/default</default>
+    </parameter>
+    <parameter name="user" type="text">
+      <label>User</label>
+      <default>default</default>
+    </parameter>
+    <parameter name="password" type="text">
+      <label>Password</label>
+      <context>password</context>
+    </parameter>
+    <parameter name="table" type="text">
+      <label>Table</label>
+      <description>Name of table used to store item states. Created if missing.</description>
+      <default>openhab</default>
+    </parameter>
+    <parameter name="batchSize" type="integer" min="1">
+      <label>Batch size</label>
+      <description>Number of entries buffered before they are written. Value of 1 disables batching.</description>
+      <default>100</default>
+    </parameter>
+    <parameter name="batchInterval" type="integer" min="0" unit="s">
+      <label>Batch interval</label>
+      <description>Maximum time (in seconds) entries are kept in buffer before they are written.</description>
+      <default>10</default>
+    </parameter>
+  </config-description>
+
+</config-descriptions>
