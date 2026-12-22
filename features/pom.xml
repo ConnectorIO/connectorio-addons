@@ -51,6 +51,7 @@
     <module>org.connectorio.addons.feature.opcua</module>
     <module>org.connectorio.addons.feature.ocpp</module>
     <module>org.connectorio.addons.feature.persistence</module>
+    <module>org.connectorio.addons.feature.persistence.clickhouse</module>
     <module>org.connectorio.addons.feature.plc4x</module>
     <module>org.connectorio.addons.feature.profile</module>
     <module>org.connectorio.addons.feature.relayweblog</module>
