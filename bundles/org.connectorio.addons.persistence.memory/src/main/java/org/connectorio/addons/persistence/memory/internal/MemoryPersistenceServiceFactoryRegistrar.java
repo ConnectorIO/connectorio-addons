@@ -17,11 +17,8 @@
  */
 package org.connectorio.addons.persistence.memory.internal;
 
-import java.util.Dictionary;
-import java.util.Hashtable;
 import org.openhab.core.i18n.TimeZoneProvider;
 import org.osgi.framework.BundleContext;
-import org.osgi.framework.Constants;
 import org.osgi.framework.ServiceRegistration;
 import org.osgi.service.cm.ManagedServiceFactory;
 import org.osgi.service.component.annotations.Activate;
@@ -40,9 +37,8 @@ public class MemoryPersistenceServiceFactoryRegistrar {
 
   @Activate
   public MemoryPersistenceServiceFactoryRegistrar(@Reference TimeZoneProvider timeZoneProvider, BundleContext context) {
-    Dictionary<String, Object> properties = new Hashtable<>();
-    properties.put(Constants.SERVICE_PID, MemoryPersistenceServiceFactory.SERVICE_ID);
-    registration = context.registerService(ManagedServiceFactory.class, new MemoryPersistenceServiceFactory(timeZoneProvider, context), properties);
+    registration = context.registerService(ManagedServiceFactory.class, new MemoryPersistenceServiceFactory(timeZoneProvider, context),
+      MemoryPersistenceServiceFactory.factoryProperties());
   }
 
   @Deactivate
