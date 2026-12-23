@@ -18,11 +18,18 @@
 package org.connectorio.addons.binding.wmbus.internal.config;
 
 import org.connectorio.addons.binding.config.Configuration;
-import org.openmuc.jmbus.wireless.WMBusConnection.WMBusManufacturer;
+import org.connectorio.pdk.mbus.wireless.WMBusFrameFormat;
+import org.connectorio.pdk.mbus.wireless.WMBusMode;
 
 public class BridgeConfig implements Configuration {
 
-  public WMBusManufacturer manufacturer;
+  public Receiver manufacturer;
+  public WMBusMode mode;
+
+  // settings of plain receivers
+  public WMBusFrameFormat frameFormat;
+  public int trailingBytes;
+  public String initialization;
 
   public boolean discoverDevices = true;
   public int discoveryTimeToLive = -1;

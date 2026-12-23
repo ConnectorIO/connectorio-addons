@@ -26,7 +26,7 @@
     <item-type>Number:Power</item-type>
     <label>RSSI</label>
     <description>Received signal strength indication - determine quality of device signal on receiver side.</description>
-    <state readOnly="true" pattern="%d dBm" />
+    <state readOnly="true" pattern="%.1f dBm" />
   </channel-type>
 
   <!-- dynamic (extensible) channels -->

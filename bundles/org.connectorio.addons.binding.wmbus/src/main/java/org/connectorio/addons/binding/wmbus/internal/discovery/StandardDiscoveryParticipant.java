@@ -22,15 +22,15 @@ import java.util.Map;
 import java.util.Optional;
 import org.connectorio.addons.binding.wmbus.WMBusBindingConstants;
 import org.connectorio.addons.binding.wmbus.discovery.WMBusDiscoveryParticipant;
+import org.connectorio.addons.io.transport.mbus.data.Addresses;
+import org.connectorio.addons.io.transport.mbus.data.DeviceTypeOption;
+import org.connectorio.pdk.mbus.MBusAddress;
+import org.connectorio.pdk.mbus.decoder.MBusTelegram;
 import org.openhab.core.config.discovery.DiscoveryResult;
 import org.openhab.core.config.discovery.DiscoveryResultBuilder;
 import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingTypeUID;
 import org.openhab.core.thing.ThingUID;
-import org.openmuc.jmbus.DeviceType;
-import org.openmuc.jmbus.EncryptionMode;
-import org.openmuc.jmbus.SecondaryAddress;
-import org.openmuc.jmbus.wireless.WMBusMessage;
 import org.osgi.framework.Constants;
 import org.osgi.service.component.annotations.Component;
 
@@ -39,29 +39,33 @@ import org.osgi.service.component.annotations.Component;
 }, service = WMBusDiscoveryParticipant.class)
 public class StandardDiscoveryParticipant implements WMBusDiscoveryParticipant {
 
-  public Optional<DiscoveryResult> discover(ThingUID bridgeUID, long timeToLive, WMBusMessage message) {
-    SecondaryAddress secondaryAddress = message.getSecondaryAddress();
-    int deviceId = secondaryAddress.getDeviceId().intValue();
-    DeviceType deviceType = secondaryAddress.getDeviceType();
+  @Override
+  public Optional<DiscoveryResult> discover(ThingUID bridgeUID, long timeToLive, MBusAddress address, MBusTelegram telegram) {
+    long serialNumber = Addresses.serialNumber(address);
+    if (serialNumber < 0) {
+      return Optional.empty();
+    }
+    DeviceTypeOption deviceType = DeviceTypeOption.of(address.getDeviceType());
 
     // We did not find a thing type for this device, so let's treat it as a generic one
     String label = "Wireless M-Bus device " + deviceType.name().toLowerCase().replace("_", " ") +
-      " #" + deviceId + " (" + deviceType + ")";
+      " #" + serialNumber + " (" + deviceType + ")";
 
     Map<String, Object> properties = new HashMap<>();
-    properties.put(Thing.PROPERTY_VENDOR, secondaryAddress.getManufacturerId());
-    properties.put(Thing.PROPERTY_HARDWARE_VERSION, secondaryAddress.getVersion());
-    properties.put(Thing.PROPERTY_SERIAL_NUMBER, secondaryAddress.getDeviceId().toString());
-    properties.put("version", secondaryAddress.getVersion());
+    properties.put(Thing.PROPERTY_VENDOR, address.getManufacturer());
+    properties.put(Thing.PROPERTY_HARDWARE_VERSION, String.valueOf(address.getVersion()));
+    properties.put(Thing.PROPERTY_SERIAL_NUMBER, String.valueOf(serialNumber));
+    properties.put("version", address.getVersion());
     properties.put("deviceType", deviceType.name());
-    properties.put("manufacturerId", secondaryAddress.getManufacturerId());
-
+    properties.put("manufacturerId", address.getManufacturer());
     ThingTypeUID typeUID = WMBusBindingConstants.DEVICE_THING_TYPE;
-    if (message.getVariableDataResponse().getEncryptionMode() != EncryptionMode.NONE) {
+
+    if (telegram == null) {
+      // content could not be decoded without a key
       properties.put(WMBusBindingConstants.THING_PROPERTY_ENCRYPTED, true);
     }
 
-    ThingUID thingUID = new ThingUID(typeUID, bridgeUID, String.valueOf(deviceId));
+    ThingUID thingUID = new ThingUID(typeUID, bridgeUID, String.valueOf(serialNumber));
     return Optional.of(DiscoveryResultBuilder.create(thingUID)
       .withRepresentationProperty(Thing.PROPERTY_SERIAL_NUMBER)
       .withThingType(typeUID)
@@ -72,4 +76,5 @@ public class StandardDiscoveryParticipant implements WMBusDiscoveryParticipant {
       .build()
     );
   }
+
 }

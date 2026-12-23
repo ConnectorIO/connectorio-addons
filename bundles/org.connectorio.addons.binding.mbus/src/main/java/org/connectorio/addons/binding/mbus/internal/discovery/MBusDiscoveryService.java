@@ -18,41 +18,38 @@
 package org.connectorio.addons.binding.mbus.internal.discovery;
 
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.TimeUnit;
 import org.connectorio.addons.binding.mbus.MBusBindingConstants;
 import org.connectorio.addons.binding.mbus.config.BridgeConfig;
 import org.connectorio.addons.binding.mbus.config.DiscoveryMethod;
 import org.connectorio.addons.binding.mbus.internal.handler.MBusBridgeHandler;
+import org.connectorio.pdk.mbus.MBusAddress;
+import org.connectorio.pdk.mbus.MBusHandler;
+import org.connectorio.pdk.mbus.MBusResult;
+import org.connectorio.pdk.mbus.decoder.MBusTelegram;
+import org.connectorio.pdk.mbus.wired.MBusMaster;
 import org.openhab.core.config.discovery.AbstractDiscoveryService;
 import org.openhab.core.config.discovery.DiscoveryResult;
 import org.openhab.core.config.discovery.DiscoveryResultBuilder;
 import org.openhab.core.thing.binding.ThingHandler;
 import org.openhab.core.thing.binding.ThingHandlerService;
-import org.openmuc.jmbus.DecodingException;
-import org.openmuc.jmbus.MBusConnection;
-import org.openmuc.jmbus.SecondaryAddress;
-import org.openmuc.jmbus.SecondaryAddressListener;
-import org.openmuc.jmbus.VariableDataStructure;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-public class MBusDiscoveryService extends AbstractDiscoveryService implements ThingHandlerService,
-    SecondaryAddressListener {
+public class MBusDiscoveryService extends AbstractDiscoveryService implements ThingHandlerService {
 
-  private final Set<SecondaryAddress> addresses = new CopyOnWriteArraySet<>();
+  private static final int SCAN_TIMEOUT = 600;
+  private final Logger logger = LoggerFactory.getLogger(MBusDiscoveryService.class);
   private MBusBridgeHandler<BridgeConfig> handler;
   private long timeToLive;
   private DiscoveryMethod discoveryMethod;
-  private String wildcardMask;
 
   public MBusDiscoveryService() {
-    super(new HashSet<>(Arrays.asList(
-      MBusBindingConstants.DEVICE_THING_TYPE
-    )), 0, true);
+    super(Set.of(MBusBindingConstants.DEVICE_THING_TYPE), SCAN_TIMEOUT, true);
   }
 
   @Override
@@ -67,9 +64,6 @@ public class MBusDiscoveryService extends AbstractDiscoveryService implements Th
     this.discoveryMethod = this.handler.getBridgeConfig()
       .map(cfg -> cfg.discoveryMethod)
       .orElse(DiscoveryMethod.PRIMARY);
-    this.wildcardMask = this.handler.getBridgeConfig()
-      .map(cfg -> cfg.wildcardMask)
-      .orElse(null);
   }
 
   @Override
@@ -79,33 +73,34 @@ public class MBusDiscoveryService extends AbstractDiscoveryService implements Th
 
   @Override
   protected void startScan() {
-    handler.getConnection().thenAccept(connection -> {
-      if (discoveryMethod == DiscoveryMethod.SECONDARY) {
-        scanSecondary(connection);
-        return;
-      }
-      scanPrimary(connection);
-    });
-  }
-
-  private void scanPrimary(MBusConnection connection) {
-    for (int nodeId = 1; nodeId < 250; nodeId++) {
+    handler.getConnection().thenAcceptAsync(master -> {
       try {
-        VariableDataStructure structure = connection.read(nodeId);
-        if (structure != null) {
-          discover(nodeId, structure);
+        if (discoveryMethod == DiscoveryMethod.SECONDARY) {
+          master.search(telegram -> discover(0, telegram));
+        } else {
+          scanPrimary(master);
         }
       } catch (IOException e) {
-        // ignore, we might fail
+        logger.warn("Scan of M-Bus failed", e);
       }
-    }
+    }, scheduler);
   }
 
-  private void scanSecondary(MBusConnection connection) {
-    try {
-      connection.scan(wildcardMask, this);
-    } catch (IOException e) {
-      throw new RuntimeException(e);
+  private void scanPrimary(MBusMaster master) throws IOException {
+    for (int address = 1; address <= 250; address++) {
+      int primaryAddress = address;
+      MBusResult result = master.read(primaryAddress, new MBusHandler() {
+        boolean first = true;
+
+        @Override
+        public void onTelegram(MBusTelegram telegram) {
+          if (first) {
+            first = false;
+            discover(primaryAddress, telegram);
+          }
+        }
+      });
+      logger.trace("Scan of primary address {} completed with {}", primaryAddress, result);
     }
   }
 
@@ -121,56 +116,36 @@ public class MBusDiscoveryService extends AbstractDiscoveryService implements Th
 
   @Override
   public void deactivate() {
-    if (this.handler != null) {
-
-    }
     super.deactivate();
   }
 
-  private void discover(int nodeId, VariableDataStructure message) {
-    handler.getDiscoveryCoordinator().thenApply(coordinator -> {
-      DiscoveryResult result = coordinator.discover(handler.getThing().getUID(), timeToLive, message);
-
-      if (result != null) {
-        if (nodeId > 0) {
-          // append primary address information if defined
-          Map<String, Object> properties = result.getProperties();
-          properties.put("nodeId", nodeId);
-          result = DiscoveryResultBuilder.create(result.getThingUID())
-            .withTTL(result.getTimeToLive())
-            .withThingType(result.getThingTypeUID())
-            .withRepresentationProperty(result.getRepresentationProperty())
-            .withProperties(properties)
-            .withBridge(result.getBridgeUID())
-            .withLabel(result.getLabel())
-            .build();
-        }
-
-        thingDiscovered(result);
-      }
-      return result;
-    });
-  }
-
-  @Override
-  public void newScanMessage(String message) {
-  }
-
-  @Override
-  public void newDeviceFound(SecondaryAddress secondaryAddress) {
-    // Turn secondary address into partial variable data structure, its awkward but needed
-    // The scan helper in jmbus does not propagate meter answer, it does return only address
-    discover(0, new VariableDataStructureStub(secondaryAddress));
-  }
-
-  static class VariableDataStructureStub extends VariableDataStructure {
-    VariableDataStructureStub(SecondaryAddress secondaryAddress) {
-      super(new byte[0], 0, 0, secondaryAddress, Collections.emptyMap());
+  private void discover(int primaryAddress, MBusTelegram telegram) {
+    DiscoveryCoordinator coordinator = handler.getDiscoveryCoordinator().toCompletableFuture().getNow(null);
+    if (coordinator == null) {
+      return;
     }
 
-    @Override
-    public void decode() throws DecodingException {
-      // do nothing
+    DiscoveryResult result = coordinator.discover(handler.getThing().getUID(), timeToLive, telegram);
+    if (result == null) {
+      MBusAddress address = telegram.getAddress();
+      logger.debug("Could not discover device {} at primary address {}", address, primaryAddress);
+      return;
     }
+
+    if (primaryAddress > 0) {
+      // append primary address information if defined
+      Map<String, Object> properties = new HashMap<>(result.getProperties());
+      properties.put("address", primaryAddress);
+      result = DiscoveryResultBuilder.create(result.getThingUID())
+        .withTTL(result.getTimeToLive())
+        .withThingType(result.getThingTypeUID())
+        .withRepresentationProperty(result.getRepresentationProperty())
+        .withProperties(properties)
+        .withBridge(result.getBridgeUID())
+        .withLabel(result.getLabel())
+        .build();
+    }
+    thingDiscovered(result);
   }
+
 }

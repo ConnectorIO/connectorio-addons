@@ -23,7 +23,7 @@ Supported bridges:
 
 * xref:./bridge-types.adoc#co7io-wmbus:serial[co7io-wmbus:serial]
 
-* xref:./bridge-types.adoc#co7io-wmbus:serial-jrxtx[co7io-wmbus:serial-jrxtx]
+* xref:./bridge-types.adoc#co7io-wmbus:tcp[co7io-wmbus:tcp]
 
 
 

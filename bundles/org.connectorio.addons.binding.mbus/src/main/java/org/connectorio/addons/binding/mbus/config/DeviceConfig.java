@@ -1,8 +1,9 @@
 package org.connectorio.addons.binding.mbus.config;
 
 import org.connectorio.addons.binding.config.PollingConfiguration;
-import org.openmuc.jmbus.DeviceType;
-import org.openmuc.jmbus.SecondaryAddress;
+import org.connectorio.addons.io.transport.mbus.data.Addresses;
+import org.connectorio.addons.io.transport.mbus.data.DeviceTypeOption;
+import org.connectorio.pdk.mbus.MBusAddress;
 
 public class DeviceConfig extends PollingConfiguration {
 
@@ -12,34 +13,15 @@ public class DeviceConfig extends PollingConfiguration {
   public Integer serialNumber;
   public String manufacturerId;
   public Integer version;
-  public DeviceType deviceType;
+  public DeviceTypeOption deviceType;
 
   public boolean discoverChannels = true;
 
-  public SecondaryAddress getSecondaryAddress() {
+  public MBusAddress getSecondaryAddress() {
     if (serialNumber == null || manufacturerId == null || version == null || deviceType == null) {
       return null;
     }
-
-    // create m-bus address using long variant
-    return SecondaryAddress.newFromManufactureId(
-      bcd(serialNumber),
-      manufacturerId,
-      version.byteValue(),
-      Integer.valueOf(deviceType.getId()).byteValue(),
-      true
-    );
-  }
-
-  private static byte[] bcd(int value){
-    byte[] bcd = new byte[4];
-    for (int index = 0; index < 4; index++){
-      bcd[index] = (byte) (value % 10);
-      value /= 10;
-      bcd[index] |= (byte) ((value % 10) << 4);
-      value /= 10;
-    }
-    return bcd;
+    return Addresses.address(serialNumber, manufacturerId.trim().toUpperCase(), version, deviceType);
   }
 
 }

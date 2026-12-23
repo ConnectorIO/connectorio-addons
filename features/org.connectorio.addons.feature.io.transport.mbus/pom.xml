@@ -38,6 +38,18 @@
       <artifactId>org.connectorio.addons.io.transport.mbus</artifactId>
     </dependency>
     <dependency>
+      <groupId>org.connectorio.pdk</groupId>
+      <artifactId>pdk-buffer</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.connectorio.pdk</groupId>
+      <artifactId>pdk-transport</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.connectorio.pdk</groupId>
+      <artifactId>pdk-mbus</artifactId>
+    </dependency>
+    <dependency>
       <groupId>org.connectorio.addons</groupId>
       <artifactId>org.connectorio.addons.feature.io.transport.serial</artifactId>
       <classifier>features</classifier>

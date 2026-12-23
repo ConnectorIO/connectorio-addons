@@ -134,7 +134,7 @@ It does not trigger any specific behavior when it comes to data acquisition.
 ----
 include::{examplesdir}/wmbus/wmbus.things[]
 ----
-<1> The jrxtx bridge assumes default serial port settings based on manufacturer, so they do not have to be specified.
+<1> The bridge assumes default serial port settings of the receiver (manufacturer), so they do not have to be specified.
 <2> Wireless M-Bus header is assembled automatically from device identification fields.
 <3> Channel associated with device rely on *hex* notation for DIB and VIB parameters.
 

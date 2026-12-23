@@ -18,14 +18,14 @@
 package org.connectorio.addons.binding.wmbus.internal.config;
 
 import org.connectorio.addons.binding.config.Configuration;
-import org.openmuc.jmbus.DeviceType;
+import org.connectorio.addons.io.transport.mbus.data.DeviceTypeOption;
 
 public class DeviceConfig implements Configuration {
 
   public int serialNumber;
   public String manufacturerId;
   public int version;
-  public DeviceType deviceType;
+  public DeviceTypeOption deviceType;
 
   public String encryptionKey;
 

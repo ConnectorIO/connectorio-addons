@@ -38,13 +38,48 @@
       <artifactId>org.connectorio.addons.io.transport.serial</artifactId>
     </dependency>
     <dependency>
-      <groupId>org.connectorio.addons</groupId>
-      <artifactId>org.connectorio.addons.io.transport.serial.jrxtx</artifactId>
+      <groupId>org.openhab.core.bundles</groupId>
+      <artifactId>org.openhab.core</artifactId>
     </dependency>
     <dependency>
-      <groupId>org.openmuc</groupId>
-      <artifactId>jmbus</artifactId>
-      <scope>compile</scope>
+      <groupId>org.openhab.core.bundles</groupId>
+      <artifactId>org.openhab.core.io.transport.serial</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.connectorio.addons</groupId>
+      <artifactId>org.connectorio.units.si</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.connectorio.pdk</groupId>
+      <artifactId>pdk-buffer</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.connectorio.pdk</groupId>
+      <artifactId>pdk-transport</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.connectorio.pdk</groupId>
+      <artifactId>pdk-mbus</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-api</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.mockito</groupId>
+      <artifactId>mockito-junit-jupiter</artifactId>
+      <scope>test</scope>
     </dependency>
   </dependencies>
 
@@ -56,13 +91,9 @@
         <configuration>
           <instructions>
             <Export-Package>
-              org.connectorio.addons.io.transport.mbus.config,
-              org.openmuc.jmbus*;version=${jmbus.version};-split-package:=merge-first
+              org.connectorio.addons.io.transport.mbus,
+              org.connectorio.addons.io.transport.mbus.data
             </Export-Package>
-            <Import-Package>
-<!--              gnu.io*;provider=openmuc-jrxtx; mandatory:=provider,-->
-              *
-            </Import-Package>
           </instructions>
         </configuration>
       </plugin>

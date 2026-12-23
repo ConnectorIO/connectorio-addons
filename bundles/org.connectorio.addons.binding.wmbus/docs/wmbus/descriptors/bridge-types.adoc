@@ -6,20 +6,14 @@
 |Bridge | Label ^|Description
 
 | co7io-wmbus:serial
-| Serial Bridge (experimental)
+| Serial Bridge
 | The WM-Bus Serial bridge allows to receive data using compatible radio interfaces. This bridge implementation uses standard serial port stack.
 
 <<co7io-wmbus:serial>>
 
-| co7io-wmbus:serial-jrxtx
-| Serial Bridge (jrxtx)
-| The WM-Bus Serial bridge based on customized serial port library. This bridge implementation is recommended to start with as it relies on serial port stack provided by WM-Bus library.
-
-<<co7io-wmbus:serial-jrxtx>>
-
 | co7io-wmbus:tcp
 | TCP Bridge
-| The WM-Bus bridge based on TCP connection
+| The WM-Bus bridge which reaches radio interface through serial to TCP gateway (ser2net or similar).
 
 <<co7io-wmbus:tcp>>
 
@@ -33,19 +27,44 @@ Below table contains complete configuration of `co7io-wmbus:serial`.
 
 
 
-[width="100%",caption="Bridge Serial Bridge (experimental) configuration",cols="1,1,1,2"]
+[width="100%",caption="Bridge Serial Bridge configuration",cols="1,1,1,2"]
 |===
 |Name | Type | Label ^|Description
+
+| manufacturer
+| TEXT
+| Receiver
+| Manufacturer of radio interface. Plain receivers have to be configured by other means and only hand over received frames.
 
 | mode
 | TEXT
 | WM-Bus receiver mode
-| Frequency and encoding of radio signal from devices.
+| Frequency and encoding of radio signal from devices. Not used by plain receivers.
 
-| manufacturer
+| frameFormat
 | TEXT
-| Manufacturer
-| Manufacturer of radio interface.
+| Frame format
+| Format of frames handed over by plain receiver.
+
+| trailingBytes
+| INTEGER
+| Trailing bytes
+| Number of bytes plain receiver adds to each frame, for example signal strength.
+
+| initialization
+| TEXT
+| Initialization
+| Bytes (in hex form) sent to plain receiver once port is opened.
+
+| discoverDevices
+| BOOLEAN
+| Discover devices
+| Turn on or off discovery of new devices for this interface.
+
+| discoveryTimeToLive
+| INTEGER
+| Time to live
+| Time to live (TTL) in minutes for discovered elements. After passing of TTL element will be removed, possibly re-discovered when appears again. This setting can be used to discard invalid records produced by unstable radio interface. Please note that some devices may have irregular communication schedule. Value of -1 disables time to live. Common values are 60 (one hour) and 1440 (one day).
 
 | serialPort
 | TEXT
@@ -59,83 +78,18 @@ Below table contains complete configuration of `co7io-wmbus:serial`.
 
 | dataBits
 | TEXT
-| Baud rate
+| Data bits
 | Data bits in each serial transmission.
 
 | stopBits
 | TEXT
-| Baud rate
+| Stop bits
 | Stop bits after transmission.
 
 | parity
 | TEXT
 | Parity
 | Parity of serial transmission.
-
-| discoverDevices
-| BOOLEAN
-| Discover devices
-| Turn on or off discovery of new devices for this interface.
-
-| discoveryTimeToLive
-| INTEGER
-| Time to live
-| Time to live (TTL) in minutes for discovered elements. After passing of TTL element will be removed, possibly re-discovered when appears again. This setting can be used to discard invalid records produced by unstable radio interface. Please note that some devices may have irregular communication schedule. Value of -1 disables time to live. Common values are 60 (one hour) and 1440 (one day).
-
-|===
-
-
-
-[[co7io-wmbus:serial-jrxtx]]
-== Bridge `co7io-wmbus:serial-jrxtx`
-
-Below table contains complete configuration of `co7io-wmbus:serial-jrxtx`.
-
-
-
-[width="100%",caption="Bridge Serial Bridge (jrxtx) configuration",cols="1,1,1,2"]
-|===
-|Name | Type | Label ^|Description
-
-| mode
-| TEXT
-| WM-Bus receiver mode
-| Frequency and encoding of radio signal from devices.
-
-| manufacturer
-| TEXT
-| Manufacturer
-| Manufacturer of radio interface.
-
-| serialPort
-| TEXT
-| Serial port
-| Serial interface port.
-
-| baudRate
-| INTEGER
-| Baud rate
-| Baud rate for serial connection.
-
-| dataBits
-| TEXT
-| Baud rate
-| Data bits in each serial transmission.
-
-| stopBits
-| TEXT
-| Baud rate
-| Stop bits after transmission.
-
-| discoverDevices
-| BOOLEAN
-| Discover devices
-| Turn on or off discovery of new devices for this interface.
-
-| discoveryTimeToLive
-| INTEGER
-| Time to live
-| Time to live (TTL) in minutes for discovered elements. After passing of TTL element will be removed, possibly re-discovered when appears again. This setting can be used to discard invalid records produced by unstable radio interface. Please note that some devices may have irregular communication schedule. Value of -1 disables time to live. Common values are 60 (one hour) and 1440 (one day).
 
 |===
 
@@ -154,12 +108,42 @@ Below table contains complete configuration of `co7io-wmbus:tcp`.
 
 | manufacturer
 | TEXT
-| Manufacturer
-| Manufacturer of radio interface.
+| Receiver
+| Manufacturer of radio interface. Plain receivers have to be configured by other means and only hand over received frames.
+
+| mode
+| TEXT
+| WM-Bus receiver mode
+| Frequency and encoding of radio signal from devices. Not used by plain receivers.
+
+| frameFormat
+| TEXT
+| Frame format
+| Format of frames handed over by plain receiver.
+
+| trailingBytes
+| INTEGER
+| Trailing bytes
+| Number of bytes plain receiver adds to each frame, for example signal strength.
+
+| initialization
+| TEXT
+| Initialization
+| Bytes (in hex form) sent to plain receiver once port is opened.
+
+| discoverDevices
+| BOOLEAN
+| Discover devices
+| Turn on or off discovery of new devices for this interface.
+
+| discoveryTimeToLive
+| INTEGER
+| Time to live
+| Time to live (TTL) in minutes for discovered elements. After passing of TTL element will be removed, possibly re-discovered when appears again. This setting can be used to discard invalid records produced by unstable radio interface. Please note that some devices may have irregular communication schedule. Value of -1 disables time to live. Common values are 60 (one hour) and 1440 (one day).
 
 | hostAddress
 | TEXT
-| Hot address
+| Host address
 | Server address to which binding should connect to receive data.
 
 | port

@@ -11,6 +11,12 @@
 
 <<co7io-mbus:serial>>
 
+| co7io-mbus:tcp
+| TCP Bridge
+| The M-Bus bridge which reaches meters through serial to TCP gateway (ser2net or similar).
+
+<<co7io-mbus:tcp>>
+
 |===
 
 
@@ -33,42 +39,77 @@ Below table contains complete configuration of `co7io-mbus:serial`.
 | baudRate
 | INTEGER
 | Baud rate
-| Baud rate for serial connection.
+| Baud rate for serial connection, 2400 if not set.
 
 | dataBits
 | TEXT
-| Baud rate
-| Data bits in each serial transmission.
+| Data bits
+| Data bits in each serial transmission, 8 if not set.
 
 | stopBits
 | TEXT
-| Baud rate
-| Stop bits after transmission.
+| Stop bits
+| Stop bits after transmission, 1 if not set.
 
 | parity
 | TEXT
 | Parity
-| Parity of serial transmission.
-
-| discoverDevices
-| BOOLEAN
-| Discover devices
-| Turn on or off discovery of new devices for this interface.
+| Parity of serial transmission, even if not set.
 
 | discoveryTimeToLive
 | INTEGER
 | Time to live
-| Time to live (TTL) in minutes for discovered elements. After passing of TTL element will be removed, possibly re-discovered when appears again. This setting can be used to discard invalid records produced by unstable radio interface. Please note that some devices may have irregular communication schedule. Value of -1 disables time to live. Common values are 60 (one hour) and 1440 (one day).
+| Time to live (TTL) in minutes for discovered elements. After passing of TTL element will be removed, possibly re-discovered when appears again. Value of -1 disables time to live. Common values are 60 (one hour) and 1440 (one day).
 
 | discoveryMethod
 | TEXT
 | Discovery method
-| Scan method used for discovery of devices connected to this M-Bus bridge.
+| Scan method used for discovery of devices connected to this M-Bus bridge. Discovery is disabled if not set.
 
-| wildcardMask
+| refreshInterval
+| INTEGER
+| Refresh interval
+| Time between poll cycles.
+
+|===
+
+
+
+[[co7io-mbus:tcp]]
+== Bridge `co7io-mbus:tcp`
+
+Below table contains complete configuration of `co7io-mbus:tcp`.
+
+
+
+[width="100%",caption="Bridge TCP Bridge configuration",cols="1,1,1,2"]
+|===
+|Name | Type | Label ^|Description
+
+| hostAddress
 | TEXT
-| Wildcard mask
-| Address mask (in hex format) used to scan secondary addresses on the bus. Used only if 'Secondary address' scan is enabled.
+| Host address
+| Address of gateway.
+
+| port
+| INTEGER
+| Port
+| Port number of gateway.
+
+| connectionTimeout
+| INTEGER
+| Connection timeout
+| Maximum time required to establish connection with host.
+
+| discoveryTimeToLive
+| INTEGER
+| Time to live
+| Time to live (TTL) in minutes for discovered elements. Value of -1 disables time to live.
+
+| discoveryMethod
+| TEXT
+| Discovery method
+| Scan method used for discovery of devices connected to this M-Bus bridge. Discovery is disabled if not set.
 
 | refreshInterval
 | INTEGER

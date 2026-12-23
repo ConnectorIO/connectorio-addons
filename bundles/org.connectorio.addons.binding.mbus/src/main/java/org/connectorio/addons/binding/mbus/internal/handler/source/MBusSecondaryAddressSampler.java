@@ -1,48 +1,36 @@
 package org.connectorio.addons.binding.mbus.internal.handler.source;
 
 import java.io.IOException;
-import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
-import org.openhab.core.types.State;
-import org.openmuc.jmbus.DataRecord;
-import org.openmuc.jmbus.MBusConnection;
-import org.openmuc.jmbus.SecondaryAddress;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.connectorio.pdk.mbus.MBusAddress;
+import org.connectorio.pdk.mbus.MBusResult;
+import org.connectorio.pdk.mbus.decoder.MBusRecord;
+import org.connectorio.pdk.mbus.decoder.MBusTelegram;
+import org.connectorio.pdk.mbus.wired.MBusMaster;
 
-public class MBusSecondaryAddressSampler extends MBusBaseSampler implements MBusSampler {
+public class MBusSecondaryAddressSampler extends MBusBaseSampler {
 
-  public static final int PRIMARY_ADDRESS_FOR_SECONDARY_READOUT = 0xFD;
-  private final Logger logger = LoggerFactory.getLogger(MBusSecondaryAddressSampler.class);
-  private final SecondaryAddress secondaryAddress;
+  private final MBusAddress secondaryAddress;
 
-  public MBusSecondaryAddressSampler(MBusConnection connection, SecondaryAddress secondaryAddress, Map<ChannelKey, Consumer<DataRecord>> callbacks) {
-    super(connection, PRIMARY_ADDRESS_FOR_SECONDARY_READOUT, callbacks);
+  public MBusSecondaryAddressSampler(MBusMaster master, MBusAddress secondaryAddress, Map<ChannelKey, Consumer<MBusRecord>> callbacks) {
+    this(master, secondaryAddress, callbacks, null);
+  }
+
+  public MBusSecondaryAddressSampler(MBusMaster master, MBusAddress secondaryAddress, Map<ChannelKey, Consumer<MBusRecord>> callbacks,
+      Consumer<MBusTelegram> observer) {
+    super(master, callbacks, observer);
     this.secondaryAddress = secondaryAddress;
   }
 
   @Override
-  public CompletableFuture<List<DataRecord>> fetch() {
-    try {
-      connection.selectComponent(secondaryAddress);
-      return read();
-    } catch (IOException e) {
-      logger.warn("Could not select component for readout {}", secondaryAddress, e);
-      return CompletableFuture.failedFuture(e);
-    } finally {
-      try {
-        connection.resetReadout(PRIMARY_ADDRESS_FOR_SECONDARY_READOUT);
-      } catch (IOException e) {
-        logger.warn("Failure while deselecting readout component {}", secondaryAddress, e);
-      }
-      try {
-        connection.deselectComponent();
-      } catch (IOException e) {
-        logger.warn("Failure while deselecting readout component {}", secondaryAddress, e);
-      }
-    }
+  protected MBusResult read() throws IOException {
+    return master.read(secondaryAddress, this);
+  }
+
+  @Override
+  public String toString() {
+    return "secondary address " + secondaryAddress;
   }
 
 }

@@ -96,6 +96,7 @@
           <option value="CUSTOMER_UNIT_DISPLAY_DEVICE">CUSTOMER_UNIT_DISPLAY_DEVICE</option>
           <option value="WASTE_WATER_METER">WASTE_WATER_METER</option>
           <option value="GARBAGE">GARBAGE</option>
+          <option value="CARBON_DIOXIDE">CARBON_DIOXIDE</option>
           <option value="COM_CONTROLLER">COM_CONTROLLER</option>
           <option value="UNIDIRECTION_REPEATER">UNIDIRECTION_REPEATER</option>
           <option value="BIDIRECTION_REPEATER">BIDIRECTION_REPEATER</option>

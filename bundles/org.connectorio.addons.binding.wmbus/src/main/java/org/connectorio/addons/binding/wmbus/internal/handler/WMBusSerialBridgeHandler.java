@@ -17,19 +17,13 @@
  */
 package org.connectorio.addons.binding.wmbus.internal.handler;
 
-import java.io.IOException;
-import java.util.concurrent.CompletableFuture;
-import java.util.function.Consumer;
-import org.connectorio.addons.binding.wmbus.dispatch.WMBusMessageDispatcher;
 import org.connectorio.addons.binding.wmbus.internal.config.SerialBridgeConfig;
 import org.connectorio.addons.binding.wmbus.internal.discovery.DiscoveryCoordinator;
-import org.connectorio.addons.binding.wmbus.internal.transport.WMBusMessageListenerAdapter;
-import org.connectorio.addons.binding.wmbus.internal.transport.serial.SerialTransportBuilder;
+import org.connectorio.addons.io.transport.mbus.OpenHABSerialTransport;
+import org.connectorio.addons.io.transport.mbus.SerialSettingsMapper;
+import org.connectorio.pdk.mbus.wireless.WMBusTransport;
 import org.openhab.core.io.transport.serial.SerialPortManager;
 import org.openhab.core.thing.Bridge;
-import org.openhab.core.thing.ThingStatus;
-import org.openhab.core.thing.ThingStatusDetail;
-import org.openmuc.jmbus.wireless.WMBusConnection;
 
 public class WMBusSerialBridgeHandler extends WMBusBridgeBaseHandler<SerialBridgeConfig> {
 
@@ -41,40 +35,13 @@ public class WMBusSerialBridgeHandler extends WMBusBridgeBaseHandler<SerialBridg
   }
 
   @Override
-  protected CompletableFuture<WMBusConnection> initializeConnection(WMBusMessageDispatcher dispatcher,
-      Consumer<IOException> reconnect) {
-    CompletableFuture<WMBusConnection> connection = new CompletableFuture<>();
+  protected WMBusTransport createTransport() {
     SerialBridgeConfig config = getConfigAs(SerialBridgeConfig.class);
-
     if (config.serialPort == null || config.serialPort.trim().isEmpty()) {
-      updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR, "Serial port must be set");
-      return connection;
+      throw new IllegalArgumentException("Serial port must be set");
     }
-    if (config.manufacturer == null) {
-      updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR, "Manufacturer must be set");
-      return connection;
-    }
-    if (config.mode == null) {
-      updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR, "Mode must be set");
-      return connection;
-    }
-
-    scheduler.execute(new Runnable() {
-      @Override
-      public void run() {
-        SerialBridgeConfig config = getConfigAs(SerialBridgeConfig.class);
-        WMBusMessageListenerAdapter listener = new WMBusMessageListenerAdapter(dispatcher, reconnect);
-        SerialTransportBuilder builder = new SerialTransportBuilder(serialPortManager, config.manufacturer, listener, config.serialPort);
-        builder.setMode(config.mode);
-        builder.setSerialPortConfig(config);
-        try {
-          connection.complete(builder.build());
-        } catch (Exception e) {
-          connection.completeExceptionally(e);
-        }
-      }
-    });
-    return connection;
+    OpenHABSerialTransport port = new OpenHABSerialTransport(serialPortManager, config.serialPort.trim());
+    return transportFactory.create(config, port, defaults -> SerialSettingsMapper.map(config, defaults));
   }
 
 }

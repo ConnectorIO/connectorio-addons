@@ -17,27 +17,26 @@
  */
 package org.connectorio.addons.binding.wmbus.internal.handler;
 
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.ArrayList;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
+import java.util.Optional;
 import org.connectorio.addons.binding.handler.GenericThingHandlerBase;
 import org.connectorio.addons.binding.wmbus.WMBusBindingConstants;
 import org.connectorio.addons.binding.wmbus.dispatch.WMBusMessageListener;
 import org.connectorio.addons.binding.wmbus.internal.config.BridgeConfig;
 import org.connectorio.addons.binding.wmbus.internal.config.ChannelConfig;
 import org.connectorio.addons.binding.wmbus.internal.config.DeviceConfig;
-import org.openhab.core.library.types.DateTimeType;
-import org.openhab.core.library.types.DecimalType;
+import org.connectorio.addons.io.transport.mbus.data.Addresses;
+import org.connectorio.addons.io.transport.mbus.data.RecordStates;
+import org.connectorio.pdk.mbus.MBusAddress;
+import org.connectorio.pdk.mbus.MBusResult;
+import org.connectorio.pdk.mbus.decoder.MBusRecord;
+import org.connectorio.pdk.mbus.decoder.MBusTelegram;
+import org.openhab.core.i18n.TimeZoneProvider;
 import org.openhab.core.library.types.QuantityType;
-import org.openhab.core.library.types.StringType;
 import org.openhab.core.library.unit.Units;
 import org.openhab.core.thing.Channel;
 import org.openhab.core.thing.ChannelUID;
@@ -47,202 +46,152 @@ import org.openhab.core.thing.ThingStatusDetail;
 import org.openhab.core.thing.binding.ThingHandlerCallback;
 import org.openhab.core.thing.binding.builder.ThingBuilder;
 import org.openhab.core.types.Command;
-import org.openhab.core.types.State;
-import org.openhab.core.types.UnDefType;
-import org.openmuc.jmbus.DataRecord;
-import org.openmuc.jmbus.DecodingException;
-import org.openmuc.jmbus.DeviceType;
-import org.openmuc.jmbus.EncryptionMode;
-import org.openmuc.jmbus.HexUtils;
-import org.openmuc.jmbus.SecondaryAddress;
-import org.openmuc.jmbus.VariableDataStructure;
-import org.openmuc.jmbus.wireless.WMBusMessage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class WMBusDeviceThingHandler<B extends WMBusBridgeHandler<BridgeConfig>>
   extends GenericThingHandlerBase<B, DeviceConfig> implements WMBusMessageListener {
 
-  private int serialNumber;
-  private String manufacturerId;
-  private Integer version;
-  private DeviceType deviceType;
+  private final Logger logger = LoggerFactory.getLogger(WMBusDeviceThingHandler.class);
+  private final Map<ChannelKey, List<ChannelUID>> channelMap = new ConcurrentHashMap<>();
+  private final TimeZoneProvider timeZoneProvider;
 
   private String encryptionKey;
-
   private boolean discoverChannels;
+  private MBusAddress address;
 
-  private SecondaryAddress address;
-
-  private final Map<ChannelKey, List<ChannelUID>> channelMap = new HashMap<>();
-
-  public WMBusDeviceThingHandler(Thing thing) {
+  public WMBusDeviceThingHandler(Thing thing, TimeZoneProvider timeZoneProvider) {
     super(thing);
+    this.timeZoneProvider = timeZoneProvider;
   }
 
   @Override
   public void initialize() {
     DeviceConfig config = getConfigAs(DeviceConfig.class);
-
-    serialNumber = config.serialNumber;
-    manufacturerId = config.manufacturerId;
-    version = config.version;
-    deviceType = config.deviceType;
     discoverChannels = config.discoverChannels;
-    encryptionKey = config.encryptionKey;
+    encryptionKey = config.encryptionKey == null || config.encryptionKey.isBlank() ? null : config.encryptionKey.trim();
 
-    if (Boolean.parseBoolean(getThing().getProperties().get(WMBusBindingConstants.THING_PROPERTY_ENCRYPTED)) && (encryptionKey == null || encryptionKey.trim().isEmpty())) {
+    if (Boolean.parseBoolean(getThing().getProperties().get(WMBusBindingConstants.THING_PROPERTY_ENCRYPTED)) && encryptionKey == null) {
       updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_PENDING, "Provide encryption key.");
       return;
     }
-
-    // create wm-bus address
-    address = SecondaryAddress.newFromManufactureId(
-      bcd(serialNumber),
-      manufacturerId,
-      version.byteValue(),
-      Integer.valueOf(deviceType.getId()).byteValue(),
-      false
-    );
-
-    if (encryptionKey != null) {
-      getBridgeHandler().map(WMBusBridgeHandler::getKeyStore).orElse(CompletableFuture.failedFuture(new IllegalArgumentException()))
-        .thenAccept(keyStore -> keyStore.addKey(address, HexUtils.hexToBytes(encryptionKey)));
+    if (config.manufacturerId == null || config.deviceType == null) {
+      updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR, "Manufacturer and device type must be set.");
+      return;
     }
-    getBridgeHandler().map(WMBusBridgeHandler::getDispatcher).orElse(CompletableFuture.failedFuture(new IllegalArgumentException()))
-        .thenAccept(dispatcher -> dispatcher.attach(this));
 
+    Optional<B> bridgeHandler = getBridgeHandler();
+    if (bridgeHandler.isEmpty()) {
+      updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.BRIDGE_UNINITIALIZED, "Could not find bridge");
+      return;
+    }
+
+    try {
+      address = Addresses.address(config.serialNumber, config.manufacturerId.trim().toUpperCase(), config.version, config.deviceType);
+      if (encryptionKey != null) {
+        bridgeHandler.get().getKeyStore().add(Addresses.identification(config.serialNumber), encryptionKey);
+      }
+    } catch (IllegalArgumentException e) {
+      updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR, e.getMessage());
+      return;
+    }
+
+    channelMap.clear();
     for (Channel channel : getThing().getChannels()) {
       if (WMBusBindingConstants.CHANNEL_TYPE_RSSI.equals(channel.getChannelTypeUID())) {
         continue;
       }
-
       ChannelConfig channelConfig = channel.getConfiguration().as(ChannelConfig.class);
-      ChannelKey channelKey = new ChannelKey(channelConfig.dib, channelConfig.vib);
-      if (!channelMap.containsKey(channelKey)) {
-        channelMap.put(channelKey, new ArrayList<>());
+      if (channelConfig.dib == null || channelConfig.vib == null) {
+        continue;
       }
-      channelMap.get(channelKey).add(channel.getUID());
+      ChannelKey channelKey = new ChannelKey(channelConfig.dib, channelConfig.vib);
+      channelMap.computeIfAbsent(channelKey, key -> new ArrayList<>()).add(channel.getUID());
     }
+
+    bridgeHandler.get().getDispatcher().thenAccept(dispatcher -> dispatcher.attach(this));
     updateStatus(ThingStatus.ONLINE);
   }
 
   @Override
   public void dispose() {
-    getBridgeHandler().map(WMBusBridgeHandler::getKeyStore).orElse(CompletableFuture.failedFuture(new IllegalArgumentException()))
-      .thenAccept(keyStore -> keyStore.removeKey(address));
-
-    getBridgeHandler().map(WMBusBridgeHandler::getDispatcher).orElse(CompletableFuture.failedFuture(new IllegalArgumentException()))
-      .thenAccept(dispatcher -> dispatcher.detach(this));
-
+    if (address != null) {
+      getBridgeHandler().ifPresent(bridge -> bridge.getDispatcher().thenAccept(dispatcher -> dispatcher.detach(this)));
+    }
     super.dispose();
   }
 
   @Override
   public void handleCommand(ChannelUID channelUID, Command command) {
-
-  }
-
-  protected State convertRecordData(DataRecord record) {
-    switch (record.getDataValueType()) {
-      case LONG:
-      case DOUBLE:
-      case BCD:
-        return new DecimalType(record.getScaledDataValue());
-      case DATE:
-        return convertDate(record.getDataValue());
-      case STRING:
-      case NONE:
-        return new StringType(record.getDataValue().toString());
-    }
-    return null;
-  }
-
-  private State convertDate(Object input) {
-    if (input instanceof Date) {
-      Date date = (Date) input;
-      ZonedDateTime zonedDateTime = ZonedDateTime.ofInstant(date.toInstant(), ZoneId.systemDefault());
-      return new DateTimeType(zonedDateTime);
-    }
-
-    return UnDefType.NULL;
   }
 
   @Override
-  public SecondaryAddress getAddress() {
+  public MBusAddress getAddress() {
     return address;
   }
 
   @Override
-  public void onMessage(WMBusMessage message) {
-    VariableDataStructure response = message.getVariableDataResponse();
-
-    if (response.getEncryptionMode() != EncryptionMode.NONE) {
-      if (encryptionKey == null) {
-        updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_PENDING, "Device uses encrypted communication. Encryption key is missing, please update configuration.");
-        return;
-      }
-      try {
-        message.getVariableDataResponse().decode();
-      } catch (DecodingException e) {
-        updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, "Wrong encryption key - could not decrypt payload.");
-        return;
-      }
-    }
-
-    List<DataRecord> records = response.getDataRecords();
-    if (discoverChannels) {
-      // retrieve known channels to avoid overwriting existing or creating duplicate channel definitions
-      List<ChannelUID> knownChannels = thing.getChannels().stream()
-        .map(Channel::getUID)
-        .collect(Collectors.toList());
-      Set<Channel> newChannels = new LinkedHashSet<>();
-      for (DataRecord record : records) {
-        ChannelKey channelKey = new ChannelKey(record.getDib(), record.getVib());
-        if (!channelMap.containsKey(channelKey)) {
-          Channel channel = DataRecordChannelMapper.createChannel(getThing().getUID(), record);
-          if (!knownChannels.contains(channel.getUID())) {
-            newChannels.add(channel);
-          }
-        }
-      }
-
-      if (!newChannels.isEmpty()) {
-        ThingBuilder thingBuilder = editThing();
-        for (Channel channel : newChannels) {
-          thingBuilder.withChannel(channel);
-        }
-        updateThing(thingBuilder.build());
-      }
-    }
-
+  public void onMessage(MBusTelegram telegram) {
     ThingHandlerCallback callback = getCallback();
-    Integer rssi = message.getRssi();
-    if (rssi != null) {
-      callback.stateUpdated(new ChannelUID(getThing().getUID(), "rssi"), new QuantityType<>(rssi, Units.DECIBEL_MILLIWATTS));
+    if (callback == null) {
+      return;
+    }
+
+    if (discoverChannels) {
+      discoverChannels(telegram);
+    }
+
+    double signalStrength = getBridgeHandler().map(bridge -> bridge.getSignalStrength(telegram)).orElse(Double.NaN);
+    if (!Double.isNaN(signalStrength)) {
+      callback.stateUpdated(new ChannelUID(getThing().getUID(), "rssi"), new QuantityType<>(signalStrength, Units.DECIBEL_MILLIWATTS));
     }
 
     // make sure we update status only when we receive message/frame
-    // TODO port it to watchdog maybe?
     updateStatus(ThingStatus.ONLINE);
-
-    for (DataRecord record : records) {
-      ChannelKey channelKey = new ChannelKey(record.getDib(), record.getVib());
-      List<ChannelUID> channels = channelMap.get(channelKey);
+    for (int index = 0; index < telegram.getRecords().size(); index++) {
+      MBusRecord record = telegram.getRecords().get(index);
+      List<ChannelUID> channels = channelMap.get(ChannelKey.of(record));
       if (channels != null) {
         for (ChannelUID channel : channels) {
-          callback.stateUpdated(channel, convertRecordData(record));
+          callback.stateUpdated(channel, RecordStates.toState(record, timeZoneProvider.getTimeZone()));
         }
       }
     }
   }
 
-  private static byte[] bcd(int value){
-    byte[] bcd = new byte[4];
-    for (int index = 0; index < 4; index++){
-      bcd[index] = (byte) (value % 10);
-      value /= 10;
-      bcd[index] |= (byte) ((value % 10) << 4);
-      value /= 10;
+  @Override
+  public void onRejected(MBusResult result, MBusAddress sender) {
+    if (result == MBusResult.KEY_MISSING) {
+      updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_PENDING, "Device uses encrypted communication. Encryption key is missing, please update configuration.");
+    } else if (result == MBusResult.WRONG_KEY) {
+      updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR, "Wrong encryption key - could not decrypt payload.");
+    } else {
+      logger.debug("Could not decode message of {}: {}", sender, result);
     }
-    return bcd;
   }
+
+  private void discoverChannels(MBusTelegram telegram) {
+    Map<ChannelUID, Channel> newChannels = new LinkedHashMap<>();
+    for (int index = 0; index < telegram.getRecords().size(); index++) {
+      MBusRecord record = telegram.getRecords().get(index);
+      if (!channelMap.containsKey(ChannelKey.of(record))) {
+        Channel channel = DataRecordChannelMapper.createChannel(getThing().getUID(), record);
+        if (getThing().getChannel(channel.getUID()) == null) {
+          newChannels.put(channel.getUID(), channel);
+        }
+      }
+    }
+
+    if (!newChannels.isEmpty()) {
+      // thing update re-initializes handler, it must not be done by receiver thread
+      scheduler.execute(() -> {
+        ThingBuilder thingBuilder = editThing();
+        newChannels.values().stream()
+          .filter(channel -> getThing().getChannel(channel.getUID()) == null)
+          .forEach(thingBuilder::withChannel);
+        updateThing(thingBuilder.build());
+      });
+    }
+  }
+
 }

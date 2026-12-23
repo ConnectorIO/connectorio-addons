@@ -18,10 +18,9 @@
 package org.connectorio.addons.binding.wmbus.internal.handler;
 
 import java.util.Map;
-import java.util.Map.Entry;
-import javax.measure.Unit;
 import org.connectorio.addons.binding.wmbus.WMBusBindingConstants;
-import org.connectorio.addons.binding.wmbus.internal.unit.DlmsUnits;
+import org.connectorio.addons.io.transport.mbus.data.RecordLabels;
+import org.connectorio.pdk.mbus.decoder.MBusRecord;
 import org.openhab.core.config.core.Configuration;
 import org.openhab.core.library.CoreItemFactory;
 import org.openhab.core.thing.Channel;
@@ -30,67 +29,41 @@ import org.openhab.core.thing.ThingUID;
 import org.openhab.core.thing.binding.builder.ChannelBuilder;
 import org.openhab.core.thing.type.ChannelKind;
 import org.openhab.core.thing.type.ChannelTypeUID;
-import org.openmuc.jmbus.DataRecord;
-import org.openmuc.jmbus.DataRecord.DataValueType;
-import org.openmuc.jmbus.DataRecord.FunctionField;
-import org.openmuc.jmbus.HexUtils;
 
 public class DataRecordChannelMapper {
 
-  public static Channel createChannel(ThingUID thingUID, DataRecord record) {
-    Unit<?> unit = DlmsUnits.valueOf(record.getUnit());
-    Entry<ChannelTypeUID, String> itemType = determineChannelType(record.getDataValueType(), unit);
-
-    ChannelKey channelKey = new ChannelKey(record.getDib(), record.getVib());
+  public static Channel createChannel(ThingUID thingUID, MBusRecord record) {
+    ChannelKey channelKey = ChannelKey.of(record);
     ChannelUID channelUID = new ChannelUID(thingUID, channelKey.asString());
     Configuration configuration = new Configuration(Map.of(
-      "dib", HexUtils.bytesToHex(record.getDib()),
-      "vib",  HexUtils.bytesToHex(record.getVib())
+      "dib", channelKey.getDib(),
+      "vib", channelKey.getVib()
     ));
 
-    String label = getFunction(record.getFunctionField()) + " ";
-    label += record.getDescription().name().toLowerCase().replace("_", " ");
-    if (record.getTariff() != 0) {
-      label += " tariff " + record.getTariff();
-    }
-    if (record.getStorageNumber() != 0) {
-      label += " storage " + record.getStorageNumber();
+    ChannelTypeUID channelType;
+    String itemType;
+    switch (record.getType()) {
+      case NUMBER:
+      case FLOAT:
+        channelType = WMBusBindingConstants.CHANNEL_TYPE_NUMBER;
+        itemType = CoreItemFactory.NUMBER;
+        break;
+      case DATE:
+      case DATE_TIME:
+        channelType = WMBusBindingConstants.CHANNEL_TYPE_DATETIME;
+        itemType = CoreItemFactory.DATETIME;
+        break;
+      default:
+        channelType = WMBusBindingConstants.CHANNEL_TYPE_STRING;
+        itemType = CoreItemFactory.STRING;
     }
 
-    return ChannelBuilder.create(channelUID, itemType.getValue())
+    return ChannelBuilder.create(channelUID, itemType)
       .withKind(ChannelKind.STATE)
-      .withType(itemType.getKey())
-      .withLabel(label)
+      .withType(channelType)
+      .withLabel(RecordLabels.label(record))
       .withConfiguration(configuration)
       .build();
   }
 
-  private static Entry<ChannelTypeUID, String> determineChannelType(DataValueType valueType, Unit<?> unit) {
-    switch (valueType) {
-      case BCD:
-      case DOUBLE:
-      case LONG:
-        return Map.entry(WMBusBindingConstants.CHANNEL_TYPE_NUMBER, CoreItemFactory.NUMBER);
-      case DATE:
-        return Map.entry(WMBusBindingConstants.CHANNEL_TYPE_DATETIME, CoreItemFactory.DATETIME);
-    }
-
-    return Map.entry(WMBusBindingConstants.CHANNEL_TYPE_STRING, CoreItemFactory.STRING);
-  }
-
-  private static String getFunction(FunctionField function) {
-    switch (function) {
-      case ERROR_VAL:
-        return "Error";
-      case INST_VAL:
-        return "Present";
-      case MAX_VAL:
-        return "Maximum";
-      case MIN_VAL:
-        return "Minimum";
-
-    }
-
-    return "Unknown";
-  }
 }

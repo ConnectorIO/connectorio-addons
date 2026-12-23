@@ -17,45 +17,37 @@
  */
 package org.connectorio.addons.binding.mbus.internal.handler;
 
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
-import org.connectorio.addons.binding.handler.GenericBridgeHandlerBase;
+import java.util.concurrent.TimeUnit;
 import org.connectorio.addons.binding.mbus.config.TcpBridgeConfig;
 import org.connectorio.addons.binding.mbus.internal.discovery.DiscoveryCoordinator;
+import org.connectorio.addons.io.transport.mbus.TcpTransport;
+import org.connectorio.pdk.mbus.transport.MBusTransport;
+import org.connectorio.pdk.mbus.transport.SerialMBusTransport;
 import org.openhab.core.thing.Bridge;
-import org.openhab.core.thing.ChannelUID;
-import org.openhab.core.types.Command;
-import org.openmuc.jmbus.MBusConnection;
 
-public class MBusTcpBridgeHandler extends GenericBridgeHandlerBase<TcpBridgeConfig> implements MBusBridgeHandler<TcpBridgeConfig> {
+public class MBusTcpBridgeHandler extends MBusBridgeBaseHandler<TcpBridgeConfig> implements MBusBridgeHandler<TcpBridgeConfig> {
 
-  public MBusTcpBridgeHandler(Bridge thing, DiscoveryCoordinator discoveryCoordinator) {
-    super(thing);
-  }
-
-
-  @Override
-  public void initialize() {
-
+  public MBusTcpBridgeHandler(Bridge bridge, DiscoveryCoordinator discoveryCoordinator) {
+    super(bridge, discoveryCoordinator);
   }
 
   @Override
-  public void handleCommand(ChannelUID channelUID, Command command) {
-
+  protected MBusTransport createTransport() {
+    TcpBridgeConfig config = getConfigAs(TcpBridgeConfig.class);
+    if (config.hostAddress == null || config.hostAddress.trim().isEmpty()) {
+      throw new IllegalArgumentException("Missing host address");
+    }
+    if (config.port <= 0) {
+      throw new IllegalArgumentException("Missing port number");
+    }
+    int timeout = (int) TimeUnit.SECONDS.toMillis(config.connectionTimeout > 0 ? config.connectionTimeout : 10);
+    TcpTransport transport = new TcpTransport(config.hostAddress.trim(), config.port, timeout);
+    return new SerialMBusTransport(transport);
   }
 
   @Override
   public Long getRefreshInterval() {
-    return null;
+    return 0L;
   }
 
-  @Override
-  public CompletableFuture<MBusConnection> getConnection() {
-    return null;
-  }
-
-  @Override
-  public CompletionStage<DiscoveryCoordinator> getDiscoveryCoordinator() {
-    return null;
-  }
 }

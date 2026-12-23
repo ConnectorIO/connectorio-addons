@@ -24,11 +24,9 @@ import org.connectorio.addons.io.transport.serial.config.Parity;
 import org.connectorio.addons.io.transport.serial.config.Rts;
 import org.connectorio.addons.io.transport.serial.config.SerialPortConfig;
 import org.connectorio.addons.io.transport.serial.config.StopBits;
-import org.openmuc.jmbus.wireless.WMBusMode;
 
 public class SerialBridgeConfig extends BridgeConfig implements SerialPortConfig {
 
-  public WMBusMode mode;
 
   public String serialPort;
   public Integer baudRate;

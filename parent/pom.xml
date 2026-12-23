@@ -65,9 +65,8 @@
     <openapi-generator.version>5.4.0</openapi-generator.version>
     <connectorio-openapi-generators.version>${openapi-generator.version}</connectorio-openapi-generators.version>
     <connectorio-testcontainers.version>0.1.0</connectorio-testcontainers.version>
-    <jmbus.version>3.2.1</jmbus.version>
+    <pdk.version>0.1.0-SNAPSHOT</pdk.version>
     <jfatek.version>3.0.1</jfatek.version>
-    <jrxtx.version>1.0.1</jrxtx.version>
     <testcontainers.version>1.17.6</testcontainers.version>
     <clickhouse-jdbc.version>0.11.3</clickhouse-jdbc.version>
   </properties>
@@ -434,11 +433,6 @@
       <dependency>
         <groupId>org.connectorio.addons</groupId>
         <artifactId>org.connectorio.addons.io.transport.serial</artifactId>
-        <version>${project.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.connectorio.addons</groupId>
-        <artifactId>org.connectorio.addons.io.transport.serial.jrxtx</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
@@ -922,9 +916,19 @@
         <version>${ocpp-16.version}</version>
       </dependency>
       <dependency>
-        <groupId>org.openmuc</groupId>
-        <artifactId>jmbus</artifactId>
-        <version>${jmbus.version}</version>
+        <groupId>org.connectorio.pdk</groupId>
+        <artifactId>pdk-buffer</artifactId>
+        <version>${pdk.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.connectorio.pdk</groupId>
+        <artifactId>pdk-transport</artifactId>
+        <version>${pdk.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.connectorio.pdk</groupId>
+        <artifactId>pdk-mbus</artifactId>
+        <version>${pdk.version}</version>
       </dependency>
       <dependency>
         <groupId>org.simplify4u</groupId>
@@ -964,11 +968,6 @@
         <groupId>org.apache.commons</groupId>
         <artifactId>commons-lang3</artifactId>
         <version>3.11</version>
-      </dependency>
-      <dependency>
-        <groupId>org.openmuc</groupId>
-        <artifactId>jrxtx</artifactId>
-        <version>${jrxtx.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
@@ -1224,6 +1223,27 @@
           </snapshots>
         </pluginRepository>
       </pluginRepositories>
+    </profile>
+
+    <profile>
+      <id>co7io-snapshots</id>
+      <activation>
+        <activeByDefault>true</activeByDefault>
+      </activation>
+
+      <repositories>
+        <repository>
+          <id>co7io-public-snapshots</id>
+          <name>ConnectorIO public snapshots</name>
+          <url>https://repository.connectorio.cloud/repository/co7io-public-snapshots/</url>
+          <releases>
+            <enabled>false</enabled>
+          </releases>
+          <snapshots>
+            <enabled>true</enabled>
+          </snapshots>
+        </repository>
+      </repositories>
     </profile>
 
     <profile>

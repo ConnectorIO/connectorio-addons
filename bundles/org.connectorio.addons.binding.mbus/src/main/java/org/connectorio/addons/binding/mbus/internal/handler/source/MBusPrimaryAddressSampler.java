@@ -1,34 +1,35 @@
 package org.connectorio.addons.binding.mbus.internal.handler.source;
 
 import java.io.IOException;
-import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
-import org.openmuc.jmbus.DataRecord;
-import org.openmuc.jmbus.MBusConnection;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.connectorio.pdk.mbus.MBusResult;
+import org.connectorio.pdk.mbus.decoder.MBusRecord;
+import org.connectorio.pdk.mbus.decoder.MBusTelegram;
+import org.connectorio.pdk.mbus.wired.MBusMaster;
 
-public class MBusPrimaryAddressSampler extends MBusBaseSampler implements MBusSampler {
+public class MBusPrimaryAddressSampler extends MBusBaseSampler {
 
-  private final Logger logger = LoggerFactory.getLogger(MBusPrimaryAddressSampler.class);
+  private final int address;
 
-  public MBusPrimaryAddressSampler(MBusConnection connection, int address, Map<ChannelKey, Consumer<DataRecord>> callbacks) {
-    super(connection, address, callbacks);
+  public MBusPrimaryAddressSampler(MBusMaster master, int address, Map<ChannelKey, Consumer<MBusRecord>> callbacks) {
+    this(master, address, callbacks, null);
+  }
+
+  public MBusPrimaryAddressSampler(MBusMaster master, int address, Map<ChannelKey, Consumer<MBusRecord>> callbacks,
+      Consumer<MBusTelegram> observer) {
+    super(master, callbacks, observer);
+    this.address = address;
   }
 
   @Override
-  public CompletableFuture<List<DataRecord>> fetch() {
-    try {
-      return read();
-    } finally {
-      try {
-        connection.resetReadout(primaryAddress);
-      } catch (IOException e) {
-        logger.warn("Could not reset readout for device {}", primaryAddress, e);
-      }
-    }
+  protected MBusResult read() throws IOException {
+    return master.read(address, this);
+  }
+
+  @Override
+  public String toString() {
+    return "primary address " + address;
   }
 
 }
