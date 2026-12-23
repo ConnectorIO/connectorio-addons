@@ -26,10 +26,9 @@
       <description>Service identifier.</description>
       <default>clickhouse</default>
     </parameter>
-    <parameter name="label" type="text" required="true">
+    <parameter name="label" type="text">
       <label>Label</label>
-      <description>Label describing purpose or configuration of service.</description>
-      <default>ClickHouse persistence service</default>
+      <description>Optional label, defaults to service type and identifier.</description>
     </parameter>
     <parameter name="url" type="text" required="true">
       <label>URL</label>

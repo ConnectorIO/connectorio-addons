@@ -46,6 +46,7 @@ import org.slf4j.LoggerFactory;
 public class ClickHousePersistenceServiceFactory implements ManagedServiceFactory {
 
   public final static String SERVICE_ID = "org.connectorio.addons.persistence.clickhouse";
+  public final static String DESCRIPTION_URI = "connectorio:clickhouse-persistence-service";
 
   private final Logger logger = LoggerFactory.getLogger(ClickHousePersistenceServiceFactory.class);
   private final Map<String, Entry<ServiceRegistration<?>, ClickHousePersistenceService>> registrations = new ConcurrentHashMap<>();
@@ -92,20 +93,35 @@ public class ClickHousePersistenceServiceFactory implements ManagedServiceFactor
       logger.warn("Invalid configuration of ClickHouse persistence service {}", id, e);
     }
 
-    if (registration == null) {
-      Dictionary<String, Object> props = new Hashtable<>();
-      props.put("service.config.label", "ClickHouse Persistence Configuration (" + id + ")");
-      props.put("service.config.category", "ConnectorIO Gateway");
-      props.put("service.config.description.uri", "connectorio:clickhouse-persistence-service");
-      props.put(Constants.SERVICE_PID, pid);
-
-      registrations.put(pid, new SimpleEntry<>(context.registerService(new String[] {
-        PersistenceService.class.getName(),
-        QueryablePersistenceService.class.getName(),
-        ModifiablePersistenceService.class.getName()
-      }, service, props), service));
-      idMapping.put(id, pid);
+    if (registration != null) {
+      registration.getKey().setProperties(properties(pid, service));
+      return;
     }
+
+    registrations.put(pid, new SimpleEntry<>(context.registerService(new String[] {
+      PersistenceService.class.getName(),
+      QueryablePersistenceService.class.getName(),
+      ModifiablePersistenceService.class.getName()
+    }, service, properties(pid, service)), service));
+    idMapping.put(id, pid);
+  }
+
+  static Dictionary<String, Object> factoryProperties() {
+    Dictionary<String, Object> props = new Hashtable<>();
+    props.put(Constants.SERVICE_PID, SERVICE_ID);
+    props.put("service.config.factory", true);
+    props.put("service.config.label", "ClickHouse Persistence");
+    props.put("service.config.category", "ConnectorIO Gateway");
+    props.put("service.config.description.uri", DESCRIPTION_URI);
+    return props;
+  }
+
+  private static Dictionary<String, Object> properties(String pid, ClickHousePersistenceService service) {
+    Dictionary<String, Object> props = new Hashtable<>();
+    props.put(Constants.SERVICE_PID, pid);
+    props.put("service.factoryPid", SERVICE_ID);
+    props.put("service.config.label", service.getLabel(null));
+    return props;
   }
 
   @Override

@@ -34,6 +34,8 @@ import org.osgi.framework.Constants;
 import org.osgi.framework.ServiceRegistration;
 import org.osgi.service.cm.ConfigurationException;
 import org.osgi.service.cm.ManagedServiceFactory;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Managed Service factory which creates a new instance of persistence service for each configuration
@@ -44,9 +46,10 @@ import org.osgi.service.cm.ManagedServiceFactory;
 public class MemoryPersistenceServiceFactory implements ManagedServiceFactory {
 
   public final static String SERVICE_ID = "org.connectorio.addons.persistence.memory";
+  public final static String DESCRIPTION_URI = "connectorio:memory-persistence-service";
 
+  private final Logger logger = LoggerFactory.getLogger(MemoryPersistenceServiceFactory.class);
   private final Map<String, Entry<ServiceRegistration<?>, MemoryPersistenceService>> registrations = new ConcurrentHashMap<>();
-
   private final Map<String, String> idMapping = new ConcurrentHashMap<>();
   private final TimeZoneProvider timeZoneProvider;
   private final BundleContext context;
@@ -64,21 +67,13 @@ public class MemoryPersistenceServiceFactory implements ManagedServiceFactory {
   @Override
   public void updated(String pid, Dictionary<String, ?> properties) throws ConfigurationException {
     String id = ("" + properties.get("id")).trim();
-
-    if (id.isEmpty()) {
+    if (id.isEmpty() || "null".equals(id)) {
       throw new ConfigurationException("id", "Invalid value - must be string");
     }
 
-    if (!idMapping.containsKey(id) && registrations.containsKey(pid)) {
+    if (registrations.containsKey(pid) && !pid.equals(idMapping.get(id))) {
       // service got a new identifier, phase out old registration
       deleted(pid);
-    }
-
-    MemoryPersistenceService service;
-    if (registrations.containsKey(pid)) {
-      service = registrations.get(pid).getValue();
-    } else {
-      service = new MemoryPersistenceService(id, timeZoneProvider);
     }
 
     Map<String, Object> config = new HashMap<>();
@@ -87,35 +82,54 @@ public class MemoryPersistenceServiceFactory implements ManagedServiceFactory {
       String key = keys.nextElement();
       config.put(key, properties.get(key));
     }
+
+    Entry<ServiceRegistration<?>, MemoryPersistenceService> registration = registrations.get(pid);
+    MemoryPersistenceService service = registration != null ? registration.getValue()
+      : new MemoryPersistenceService(id, timeZoneProvider);
     try {
       service.update(config);
-    } catch (Exception e) {
-
+    } catch (IllegalArgumentException e) {
+      logger.warn("Invalid configuration of memory persistence service {}", id, e);
     }
 
-    if (!registrations.containsKey(pid)) {
-      Dictionary<String, Object> props = new Hashtable<>();
-      props.put("service.config.label", "Memory Persistence Configuration (" + id + ")");
-      //props.put("service.config.factory", true);
-      props.put("service.config.category", "ConnectorIO Gateway");
-      props.put("service.config.description.uri", "connectorio:memory-persistence-service");
-      props.put(Constants.SERVICE_PID, pid);
-
-      registrations.put(pid, new SimpleEntry<>(context.registerService(new String[] {
-        ModifiablePersistenceService.class.getName(),
-        PersistenceService.class.getName(),
-        QueryablePersistenceService.class.getName(),
-        ModifiablePersistenceService.class.getName()
-      }, service, props), service));
-      idMapping.put(id, pid);
+    if (registration != null) {
+      registration.getKey().setProperties(properties(pid, service));
+      return;
     }
+
+    registrations.put(pid, new SimpleEntry<>(context.registerService(new String[] {
+      PersistenceService.class.getName(),
+      QueryablePersistenceService.class.getName(),
+      ModifiablePersistenceService.class.getName()
+    }, service, properties(pid, service)), service));
+    idMapping.put(id, pid);
   }
 
   @Override
   public void deleted(String pid) {
-    if (registrations.containsKey(pid)) {
-      registrations.get(pid).getKey().unregister();
+    Entry<ServiceRegistration<?>, MemoryPersistenceService> registration = registrations.remove(pid);
+    idMapping.values().remove(pid);
+    if (registration != null) {
+      registration.getKey().unregister();
     }
+  }
+
+  static Dictionary<String, Object> factoryProperties() {
+    Dictionary<String, Object> props = new Hashtable<>();
+    props.put(Constants.SERVICE_PID, SERVICE_ID);
+    props.put("service.config.factory", true);
+    props.put("service.config.label", "Memory Persistence");
+    props.put("service.config.category", "ConnectorIO Gateway");
+    props.put("service.config.description.uri", DESCRIPTION_URI);
+    return props;
+  }
+
+  private static Dictionary<String, Object> properties(String pid, MemoryPersistenceService service) {
+    Dictionary<String, Object> props = new Hashtable<>();
+    props.put(Constants.SERVICE_PID, pid);
+    props.put("service.factoryPid", SERVICE_ID);
+    props.put("service.config.label", service.getLabel(null));
+    return props;
   }
 
 }

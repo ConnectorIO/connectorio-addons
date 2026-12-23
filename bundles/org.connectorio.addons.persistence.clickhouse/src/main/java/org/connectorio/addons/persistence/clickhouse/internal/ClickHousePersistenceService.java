@@ -78,7 +78,7 @@ public class ClickHousePersistenceService implements ModifiablePersistenceServic
   private final ItemRegistry itemRegistry;
   private final ScheduledExecutorService scheduler;
 
-  private String label = "ClickHouse persistence service";
+  private String label;
   private String url = "jdbc:clickhouse://localhost:8123/default";
   private String table = "openhab";
   private Properties properties = new Properties();
@@ -94,6 +94,7 @@ public class ClickHousePersistenceService implements ModifiablePersistenceServic
     this.id = id;
     this.timeZoneProvider = timeZoneProvider;
     this.itemRegistry = itemRegistry;
+    this.label = "ClickHouse (" + id + ")";
     this.scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
       Thread thread = new Thread(runnable, "clickhouse-persistence-" + id);
       thread.setDaemon(true);
@@ -102,7 +103,8 @@ public class ClickHousePersistenceService implements ModifiablePersistenceServic
   }
 
   public synchronized void update(Map<String, Object> config) {
-    label = config.containsKey("label") ? "" + config.get("label") : "ClickHouse Persistence Service (" + id + ")";
+    Object customLabel = config.get("label");
+    label = customLabel != null && !customLabel.toString().isBlank() ? customLabel.toString() : "ClickHouse (" + id + ")";
     url = config.containsKey("url") ? "" + config.get("url") : url;
     String newTable = config.containsKey("table") ? "" + config.get("table") : table;
     if (!TABLE_NAME.matcher(newTable).matches()) {
