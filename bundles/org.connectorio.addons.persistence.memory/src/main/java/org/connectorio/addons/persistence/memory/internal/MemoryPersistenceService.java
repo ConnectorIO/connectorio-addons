@@ -56,7 +56,7 @@ public class MemoryPersistenceService implements ModifiablePersistenceService {
   // number of entries for each bucket
   private int limit = 100;
   private final String id;
-  private String label = "Memory persistence service";
+  private String label;
 
   public MemoryPersistenceService(TimeZoneProvider timeZoneProvider) {
     this(ID, timeZoneProvider);
@@ -65,10 +65,14 @@ public class MemoryPersistenceService implements ModifiablePersistenceService {
   public MemoryPersistenceService(String id, TimeZoneProvider timeZoneProvider) {
     this.id = id;
     this.timeZoneProvider = timeZoneProvider;
+    this.label = "Memory (" + id + ")";
   }
 
   @Modified
   public void update(Map<String, Object> config) {
+    Object customLabel = config.get("label");
+    this.label = customLabel != null && !customLabel.toString().isBlank() ? customLabel.toString() : "Memory (" + id + ")";
+
     if (config.containsKey("limit")) {
       try {
         int newLimit = Integer.parseInt("" + config.get("limit"));
@@ -80,12 +84,6 @@ public class MemoryPersistenceService implements ModifiablePersistenceService {
       } catch (NumberFormatException e) {
         throw new IllegalArgumentException("Invalid value for limit");
       }
-    }
-
-    if (config.containsKey("label")) {
-      this.label = "" + config.get("label");
-    } else {
-      this.label = "Memory Persistence Service (" + this.id + ")";
     }
   }
 
