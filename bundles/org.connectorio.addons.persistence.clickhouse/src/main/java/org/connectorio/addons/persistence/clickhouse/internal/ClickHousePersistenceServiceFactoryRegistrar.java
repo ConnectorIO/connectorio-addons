@@ -17,12 +17,9 @@
  */
 package org.connectorio.addons.persistence.clickhouse.internal;
 
-import java.util.Dictionary;
-import java.util.Hashtable;
 import org.openhab.core.i18n.TimeZoneProvider;
 import org.openhab.core.items.ItemRegistry;
 import org.osgi.framework.BundleContext;
-import org.osgi.framework.Constants;
 import org.osgi.framework.ServiceRegistration;
 import org.osgi.service.cm.ManagedServiceFactory;
 import org.osgi.service.component.annotations.Activate;
@@ -43,10 +40,8 @@ public class ClickHousePersistenceServiceFactoryRegistrar {
   @Activate
   public ClickHousePersistenceServiceFactoryRegistrar(@Reference TimeZoneProvider timeZoneProvider,
       @Reference ItemRegistry itemRegistry, BundleContext context) {
-    Dictionary<String, Object> properties = new Hashtable<>();
-    properties.put(Constants.SERVICE_PID, ClickHousePersistenceServiceFactory.SERVICE_ID);
     factory = new ClickHousePersistenceServiceFactory(timeZoneProvider, itemRegistry, context);
-    registration = context.registerService(ManagedServiceFactory.class, factory, properties);
+    registration = context.registerService(ManagedServiceFactory.class, factory, ClickHousePersistenceServiceFactory.factoryProperties());
   }
 
   @Deactivate
