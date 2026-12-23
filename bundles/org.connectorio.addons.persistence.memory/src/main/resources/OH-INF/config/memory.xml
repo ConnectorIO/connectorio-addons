@@ -26,10 +26,9 @@
       <description>Service identifier.</description>
       <default>memory</default>
     </parameter>
-    <parameter name="label" type="text" required="true">
+    <parameter name="label" type="text">
       <label>Label</label>
-      <description>Label describing purpose or configuration of service.</description>
-      <default>Memory persistence service</default>
+      <description>Optional label, defaults to service type and identifier.</description>
     </parameter>
     <parameter name="limit" type="integer">
       <label>Limit</label>
