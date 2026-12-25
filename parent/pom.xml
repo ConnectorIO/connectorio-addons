@@ -900,6 +900,16 @@
         <groupId>eu.chargetime.ocpp</groupId>
         <artifactId>common</artifactId>
         <version>${ocpp-common.version}</version>
+        <exclusions>
+          <exclusion>
+            <groupId>ch.qos.logback</groupId>
+            <artifactId>logback-classic</artifactId>
+          </exclusion>
+          <exclusion>
+            <groupId>ch.qos.logback</groupId>
+            <artifactId>logback-core</artifactId>
+          </exclusion>
+        </exclusions>
       </dependency>
       <dependency>
         <groupId>eu.chargetime.ocpp</groupId>
