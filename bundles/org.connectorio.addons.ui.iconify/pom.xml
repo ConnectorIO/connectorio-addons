@@ -32,6 +32,12 @@
   <name>ConnectorIO - Addons - UI - Iconify</name>
   <description>Icon provider based on Iconify.</description>
 
+  <properties>
+    <iconify.cache.directory>${settings.localRepository}/.cache/iconify</iconify.cache.directory>
+    <!-- ISO-8601 duration after which cached descriptors are downloaded again -->
+    <iconify.cache.ttl>PT2H</iconify.cache.ttl>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>org.openhab.core.bundles</groupId>
@@ -73,6 +79,8 @@
             <argument>2.2.0</argument>
             <argument>true</argument>
             <argument>${project.build.directory}/iconify/svgs/</argument>
+            <argument>${iconify.cache.directory}</argument>
+            <argument>${iconify.cache.ttl}</argument>
           </arguments>
         </configuration>
         <executions>
@@ -99,4 +107,19 @@
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <profile>
+      <id>cicd</id>
+      <activation>
+        <property>
+          <name>cicd</name>
+          <value>true</value>
+        </property>
+      </activation>
+      <properties>
+        <iconify.cache.ttl>P30D</iconify.cache.ttl>
+      </properties>
+    </profile>
+  </profiles>
 </project>
