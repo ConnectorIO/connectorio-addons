@@ -45,3 +45,55 @@ The very narrow time units such as nano, micro or millis can result in intermedi
 This is the number of time units to wait.
 
 |===
+
+==== Hold profile
+
+This profile reduces flickering of input values coming from the device (handler).
+It is similar to the `expire` item metadata, but it is applied at the link level.
+It either passes a given value and holds it for a period of time, or blocks the value until it remains stable for that period.
+Only communication from handler to item is affected.
+Commands sent from item to handler are forwarded without changes.
+
+[cols="10,20,~",options="header"]
+|===
+|Parameter|Type|Description
+
+|mode
+a|text (option)
+
+- PASS
+- BLOCK
+|Behavior of profile.
+
+`PASS` - matching value is forwarded immediately and kept for given period.
+Other values received within the period are held back, and the most recent one is forwarded once the period elapses.
+Each repeated matching value restarts the period.
+
+`BLOCK` - matching value is held back and forwarded only when no other value has been received within the period.
+Any other value is forwarded immediately and discards the held back value.
+
+|value
+|text
+|Value to pass or block, such as `ON`, `OPEN` or `1`.
+It is compared with the textual representation of received state or command.
+When empty, every received value is matched.
+
+|unit
+a|text (option)
+
+- MILLISECONDS
+- SECONDS
+- MINUTES
+- HOURS
+- DAYS
+|Time period unit.
+Same remarks as for debounce profile apply - the period is not persisted and is reset on restart.
+
+|delay
+|integer
+|Length of time period.
+
+|===
+
+For example, a door contact which flickers between `OPEN` and `CLOSED` can be configured with `mode=PASS`, `value=OPEN`, `delay=5`, `unit=SECONDS`.
+The item becomes `OPEN` immediately and returns to `CLOSED` only after the contact has not reported `OPEN` for 5 seconds.
