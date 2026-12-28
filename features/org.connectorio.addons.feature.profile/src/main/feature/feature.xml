@@ -20,6 +20,10 @@
 
   <repository>mvn:org.connectorio.addons/org.connectorio.feature.chrono/${project.version}/xml/features</repository>
 
+  <feature name="openhab-misc-co7io-profiles" version="${project.version}" description="Utility profiles">
+    <feature>co7io-profiles</feature>
+  </feature>
+
   <feature name="co7io-profiles" description="ConnectorIO profiles" version="${project.version}">
     <feature>co7io-profile</feature>
     <feature>co7io-profile-boundary</feature>
