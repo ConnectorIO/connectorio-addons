@@ -2,16 +2,12 @@ package org.connectorio.addons.ui.iconify;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.net.URL;
-import java.net.URLConnection;
-import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Map;
 import java.util.Map.Entry;
 import org.connectorio.addons.ui.iconify.descriptor.Collection;
@@ -24,11 +20,17 @@ public class Generator {
   private final String version;
   private boolean cache;
   private final File iconPath;
+  private final DownloadCache downloadCache;
 
   public Generator(String version, boolean cache, String iconPath) {
+    this(version, cache, iconPath, "target/iconify", Duration.ofHours(2));
+  }
+
+  public Generator(String version, boolean cache, String iconPath, String cacheLocation, Duration cachePeriod) {
     this.version = version;
     this.cache = cache;
     this.iconPath = new File(iconPath);
+    this.downloadCache = new DownloadCache(new File(cacheLocation), cachePeriod);
     if (this.iconPath.exists()) {
       this.iconPath.mkdirs();
     }
@@ -44,8 +46,7 @@ public class Generator {
 
   private void run() throws Exception {
     URL src = fetch(
-      new URL("https://raw.githubusercontent.com/iconify/icon-sets/" + version + "/collections.json"),
-      new File("target/iconify/collections.json")
+      new URL("https://raw.githubusercontent.com/iconify/icon-sets/" + version + "/collections.json")
     );
     System.out.println("Reading resources from " + src);
 
@@ -56,8 +57,7 @@ public class Generator {
         String iconSetId = entry.getKey();
         System.out.println(iconSetId + " " + collection.getName());
         URL iconSetUrl = fetch(
-          new URL("https://raw.githubusercontent.com/iconify/icon-sets/" + version + "/json/" + iconSetId + ".json"),
-          new File("target/iconify/json/" + iconSetId + ".json")
+          new URL("https://raw.githubusercontent.com/iconify/icon-sets/" + version + "/json/" + iconSetId + ".json")
         );
         IconifyIconSet iconSet = mapper.readValue(iconSetUrl, IconifyIconSet.class);
         for (Entry<String, IconifyIcon> icons : iconSet.getIcons().entrySet()) {
@@ -87,31 +87,25 @@ public class Generator {
     }
   }
 
-  private URL fetch(URL source, File cache) throws IOException {
+  private URL fetch(URL source) throws IOException {
     if (this.cache) {
-      if (!cache.exists()) {
-        cache.getParentFile().mkdirs();
-        URLConnection connection = source.openConnection();
-        InputStream stream = connection.getInputStream();
-        BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
-        BufferedWriter writer = new BufferedWriter(new FileWriter(cache, StandardCharsets.UTF_8));
-        reader.transferTo(writer);
-        writer.flush();
-      }
-      return cache.toURI().toURL();
+      return downloadCache.fetch(source);
     }
     return source;
   }
 
   public static void main(String[] args) throws Exception {
-    if (args.length != 3) {
+    if (args.length < 3 || args.length > 5) {
       System.out.println("Missing required arguments");
       return;
     }
+    // optional cache location and period (ISO-8601 duration, ie. PT2H)
     new Generator(
       args[0],
       Boolean.parseBoolean(args[1]),
-      args[2]
+      args[2],
+      args.length > 3 ? args[3] : "target/iconify",
+      args.length > 4 ? Duration.parse(args[4]) : Duration.ofHours(2)
     ).run();
   }
 
