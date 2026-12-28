@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config-descriptions
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="https://openhab.org/schemas/config-description/v1.0.0 https://openhab.org/schemas/config-description-1.0.0.xsd">
+
+  <config-description uri="profile:connectorio:hold">
+    <parameter name="mode" type="text" required="true">
+      <label>Mode</label>
+      <description>
+        PASS - matching value is forwarded immediately and kept for given period, other values are held back until it elapses.
+        BLOCK - matching value is forwarded only if no other value is received within given period.
+      </description>
+      <options>
+        <option value="PASS">Pass and hold</option>
+        <option value="BLOCK">Block until stable</option>
+      </options>
+      <default>PASS</default>
+    </parameter>
+    <parameter name="value" type="text">
+      <label>Value</label>
+      <description>Value (ie. ON, OPEN, 1) which should be passed or blocked. When empty, every value is matched.</description>
+    </parameter>
+    <parameter name="delay" type="integer" min="0" required="true">
+      <label>Period</label>
+      <description>Length of time period.</description>
+    </parameter>
+    <parameter name="unit" type="text" required="true">
+      <label>Time unit</label>
+      <description>Specifies unit of the period parameter.</description>
+      <options>
+        <option value="MILLISECONDS">Milliseconds</option>
+        <option value="SECONDS">Seconds</option>
+        <option value="MINUTES">Minutes</option>
+        <option value="HOURS">Hours</option>
+        <option value="DAYS">Days</option>
+      </options>
+      <default>SECONDS</default>
+    </parameter>
+  </config-description>
+
+</config-descriptions>
