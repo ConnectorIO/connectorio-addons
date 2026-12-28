@@ -47,6 +47,9 @@ public class TimerProfileFactory implements ProfileFactory, ProfileTypeProvider 
     if (TimerProfiles.DEBOUNCE.equals(profileTypeUID)) {
       return new DebounceProfile(callback, profileContext, debounceManager);
     }
+    if (TimerProfiles.HOLD.equals(profileTypeUID)) {
+      return new HoldProfile(callback, profileContext, debounceManager);
+    }
     if (TimerProfiles.PERIODIC.equals(profileTypeUID)) {
       return new PeriodicProfile(callback, profileContext, debounceManager);
     }
@@ -55,12 +58,13 @@ public class TimerProfileFactory implements ProfileFactory, ProfileTypeProvider 
 
   @Override
   public Collection<ProfileTypeUID> getSupportedProfileTypeUIDs() {
-    return Arrays.asList(TimerProfiles.DEBOUNCE, TimerProfiles.PERIODIC);
+    return Arrays.asList(TimerProfiles.DEBOUNCE, TimerProfiles.PERIODIC, TimerProfiles.HOLD);
   }
 
   @Override
   public Collection<ProfileType> getProfileTypes(Locale locale) {
-    return Arrays.asList(TimerProfiles.DEBOUNCE_PROFILE_TYPE, TimerProfiles.PERIODIC_PROFILE_TYPE);
+    return Arrays.asList(TimerProfiles.DEBOUNCE_PROFILE_TYPE, TimerProfiles.PERIODIC_PROFILE_TYPE,
+      TimerProfiles.HOLD_PROFILE_TYPE);
   }
 
 }
