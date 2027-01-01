@@ -17,12 +17,24 @@
  */
 package org.connectorio.addons.binding.wmbus.dispatch;
 
-import org.openmuc.jmbus.wireless.WMBusMessage;
+import org.connectorio.pdk.mbus.MBusAddress;
+import org.connectorio.pdk.mbus.MBusResult;
+import org.connectorio.pdk.mbus.decoder.MBusTelegram;
 
 public interface WMBusMessageDispatcher {
-  void dispatch(WMBusMessage message);
+
+  /**
+   * Passes received telegram to listeners. Telegram is valid only during the call.
+   */
+  void dispatch(MBusTelegram telegram);
+
+  /**
+   * Informs listeners about message which could not be decoded, for example due to missing encryption key.
+   */
+  void reject(MBusResult result, MBusAddress sender);
 
   void attach(WMBusMessageListener listener);
+
   void detach(WMBusMessageListener listener);
 
 }

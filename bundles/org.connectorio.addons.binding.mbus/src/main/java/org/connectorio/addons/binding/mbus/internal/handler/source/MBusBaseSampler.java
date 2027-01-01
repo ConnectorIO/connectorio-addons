@@ -1,59 +1,59 @@
 package org.connectorio.addons.binding.mbus.internal.handler.source;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
-import org.openhab.core.types.State;
-import org.openmuc.jmbus.DataRecord;
-import org.openmuc.jmbus.MBusConnection;
-import org.openmuc.jmbus.VariableDataStructure;
+import org.connectorio.pdk.mbus.MBusHandler;
+import org.connectorio.pdk.mbus.MBusResult;
+import org.connectorio.pdk.mbus.decoder.MBusRecord;
+import org.connectorio.pdk.mbus.decoder.MBusTelegram;
+import org.connectorio.pdk.mbus.wired.MBusMaster;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public abstract class MBusBaseSampler implements MBusSampler {
+public abstract class MBusBaseSampler implements MBusSampler, MBusHandler {
 
   protected final Logger logger = LoggerFactory.getLogger(getClass());
-  protected final MBusConnection connection;
-  protected final int primaryAddress;
-  private final Map<ChannelKey, Consumer<DataRecord>> callbacks;
+  protected final MBusMaster master;
+  private final Map<ChannelKey, Consumer<MBusRecord>> callbacks;
+  private final Consumer<MBusTelegram> observer;
 
-  protected MBusBaseSampler(MBusConnection connection, int primaryAddress, Map<ChannelKey, Consumer<DataRecord>> callbacks) {
-    this.connection = connection;
-    this.primaryAddress = primaryAddress;
+  protected MBusBaseSampler(MBusMaster master, Map<ChannelKey, Consumer<MBusRecord>> callbacks, Consumer<MBusTelegram> observer) {
+    this.master = master;
     this.callbacks = callbacks;
+    this.observer = observer;
   }
 
-  protected final CompletableFuture<List<DataRecord>> read() {
+  @Override
+  public final CompletableFuture<MBusResult> fetch() {
     try {
-      List<DataRecord> records = new ArrayList<>();
-      VariableDataStructure vdr;
-      do {
-        vdr = connection.read(primaryAddress);
-        records.addAll(vdr.getDataRecords());
-      } while(vdr.moreRecordsFollow());
-      return CompletableFuture.completedFuture(records).whenComplete((result, error) -> {
-        if (error != null) {
-          logger.debug("Failure while reading out meter {}", primaryAddress, error);
-          return;
-        }
-        for (DataRecord record : result) {
-          Consumer<DataRecord> consumer = callbacks.get(new ChannelKey(record.getDib(), record.getVib()));
-          if (consumer != null) {
-            consumer.accept(record);
-          }
-        }
-      });
-    } catch (IOException e) {
-      return CompletableFuture.failedFuture(e);
-    } finally {
-      try {
-        connection.resetReadout(primaryAddress);
-      } catch (IOException e) {
-        logger.warn("Could not reset readout for device {}", primaryAddress, e);
+      MBusResult result = read();
+      if (result != MBusResult.OK) {
+        logger.debug("Readout of meter {} completed with {}", this, result);
+        return CompletableFuture.failedFuture(new IOException("Readout of meter " + this + " failed: " + result));
       }
+      return CompletableFuture.completedFuture(result);
+    } catch (IOException e) {
+      logger.debug("Failure while reading out meter {}", this, e);
+      return CompletableFuture.failedFuture(e);
     }
   }
+
+  protected abstract MBusResult read() throws IOException;
+
+  @Override
+  public void onTelegram(MBusTelegram telegram) {
+    for (int index = 0; index < telegram.getRecords().size(); index++) {
+      MBusRecord record = telegram.getRecords().get(index);
+      Consumer<MBusRecord> consumer = callbacks.get(ChannelKey.of(record));
+      if (consumer != null) {
+        consumer.accept(record);
+      }
+    }
+    if (observer != null) {
+      observer.accept(telegram);
+    }
+  }
+
 }

@@ -17,40 +17,37 @@
  */
 package org.connectorio.addons.binding.wmbus.internal.discovery;
 
-import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.Set;
-import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import org.connectorio.addons.binding.wmbus.WMBusBindingConstants;
 import org.connectorio.addons.binding.wmbus.dispatch.WMBusMessageListener;
 import org.connectorio.addons.binding.wmbus.internal.config.BridgeConfig;
-import org.connectorio.addons.binding.wmbus.internal.config.SerialBridgeConfig;
 import org.connectorio.addons.binding.wmbus.internal.handler.WMBusBridgeHandler;
+import org.connectorio.pdk.mbus.MBusAddress;
+import org.connectorio.pdk.mbus.MBusResult;
+import org.connectorio.pdk.mbus.decoder.MBusTelegram;
 import org.openhab.core.config.discovery.AbstractDiscoveryService;
 import org.openhab.core.config.discovery.DiscoveryResult;
 import org.openhab.core.thing.binding.ThingHandler;
 import org.openhab.core.thing.binding.ThingHandlerService;
-import org.openmuc.jmbus.SecondaryAddress;
-import org.openmuc.jmbus.wireless.WMBusMessage;
 
 public class WMBusDiscoveryService extends AbstractDiscoveryService implements ThingHandlerService, WMBusMessageListener {
 
-  private final Set<SecondaryAddress> addresses = new CopyOnWriteArraySet<>();
+  private final Set<Long> addresses = ConcurrentHashMap.newKeySet();
   private WMBusBridgeHandler<BridgeConfig> handler;
   private long timeToLive;
 
   public WMBusDiscoveryService() {
-    super(new HashSet<>(Arrays.asList(
-      WMBusBindingConstants.DEVICE_THING_TYPE
-    )),0, true);
+    super(Set.of(WMBusBindingConstants.DEVICE_THING_TYPE), 0, true);
   }
 
   @Override
   public void setThingHandler(ThingHandler handler) {
     this.handler = (WMBusBridgeHandler<BridgeConfig>) handler;
     this.handler.getDispatcher().thenAccept(dsp -> dsp.attach(this));
+
     this.timeToLive = this.handler.getBridgeConfig()
       .map(cfg -> cfg.discoveryTimeToLive)
       .filter(val -> val > 0)
@@ -65,7 +62,8 @@ public class WMBusDiscoveryService extends AbstractDiscoveryService implements T
 
   @Override
   protected void startScan() {
-
+    // receiver listens all the time, scan only allows to report devices again
+    addresses.clear();
   }
 
   @Override
@@ -87,26 +85,35 @@ public class WMBusDiscoveryService extends AbstractDiscoveryService implements T
   }
 
   @Override
-  public SecondaryAddress getAddress() {
+  public MBusAddress getAddress() {
     return WILDCARD_ADDRESS;
   }
 
   @Override
-  public void onMessage(WMBusMessage message) {
-    SecondaryAddress address = message.getSecondaryAddress();
-    if (!addresses.contains(address)) {
-      discover(message);
-      addresses.add(address);
+  public void onMessage(MBusTelegram telegram) {
+    discover(telegram.getAddress(), telegram);
+  }
+
+  @Override
+  public void onRejected(MBusResult result, MBusAddress sender) {
+    if (result == MBusResult.KEY_MISSING || result == MBusResult.WRONG_KEY) {
+      discover(sender, null);
     }
   }
 
-  private void discover(WMBusMessage message) {
-    handler.getDiscoveryCoordinator().thenApply(coordinator -> {
-      DiscoveryResult result = coordinator.discover(handler.getThing().getUID(), timeToLive, message);
-      if (result != null) {
-        thingDiscovered(result);
-      }
-      return result;
-    });
+  private void discover(MBusAddress address, MBusTelegram telegram) {
+    if (!addresses.add(address.toLong())) {
+      return;
+    }
+    DiscoveryCoordinator coordinator = handler.getDiscoveryCoordinator().getNow(null);
+    if (coordinator == null) {
+      addresses.remove(address.toLong());
+      return;
+    }
+    DiscoveryResult result = coordinator.discover(handler.getThing().getUID(), timeToLive, address, telegram);
+    if (result != null) {
+      thingDiscovered(result);
+    }
   }
+
 }

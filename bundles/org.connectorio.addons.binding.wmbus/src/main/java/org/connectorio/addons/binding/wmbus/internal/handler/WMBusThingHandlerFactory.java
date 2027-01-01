@@ -20,6 +20,7 @@ package org.connectorio.addons.binding.wmbus.internal.handler;
 import org.connectorio.addons.binding.handler.factory.BaseThingHandlerFactory;
 import org.connectorio.addons.binding.wmbus.WMBusBindingConstants;
 import org.connectorio.addons.binding.wmbus.internal.discovery.DiscoveryCoordinator;
+import org.openhab.core.i18n.TimeZoneProvider;
 import org.openhab.core.io.transport.serial.SerialPortManager;
 import org.openhab.core.thing.Bridge;
 import org.openhab.core.thing.Thing;
@@ -34,12 +35,15 @@ public class WMBusThingHandlerFactory extends BaseThingHandlerFactory {
 
   private final SerialPortManager serialPortManager;
   private final DiscoveryCoordinator discoveryCoordinator;
+  private final TimeZoneProvider timeZoneProvider;
 
   @Activate
-  public WMBusThingHandlerFactory(@Reference SerialPortManager serialPortManager, @Reference DiscoveryCoordinator discoveryCoordinator) {
+  public WMBusThingHandlerFactory(@Reference SerialPortManager serialPortManager, @Reference DiscoveryCoordinator discoveryCoordinator,
+      @Reference TimeZoneProvider timeZoneProvider) {
     super(WMBusBindingConstants.SUPPORTED_THING_TYPES);
     this.serialPortManager = serialPortManager;
     this.discoveryCoordinator = discoveryCoordinator;
+    this.timeZoneProvider = timeZoneProvider;
   }
 
   @Override
@@ -51,13 +55,10 @@ public class WMBusThingHandlerFactory extends BaseThingHandlerFactory {
       if (WMBusBindingConstants.SERIAL_BRIDGE_TYPE.equals(thing.getThingTypeUID())) {
         return new WMBusSerialBridgeHandler((Bridge) thing, serialPortManager, discoveryCoordinator);
       }
-      if (WMBusBindingConstants.SERIAL_JRXTX_BRIDGE_TYPE.equals(thing.getThingTypeUID())) {
-        return new WMBusSerialJrxtxBridgeHandler((Bridge) thing, discoveryCoordinator);
-      }
     }
 
     if (WMBusBindingConstants.DEVICE_THING_TYPE.equals(thing.getThingTypeUID())) {
-      return new WMBusDeviceThingHandler<>(thing);
+      return new WMBusDeviceThingHandler<>(thing, timeZoneProvider);
     }
 
     return null;

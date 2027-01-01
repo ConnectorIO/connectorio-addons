@@ -17,62 +17,64 @@
  */
 package org.connectorio.addons.binding.wmbus.internal.dispatch;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.connectorio.addons.binding.wmbus.dispatch.WMBusMessageDispatcher;
 import org.connectorio.addons.binding.wmbus.dispatch.WMBusMessageListener;
-import org.openmuc.jmbus.HexUtils;
-import org.openmuc.jmbus.SecondaryAddress;
-import org.openmuc.jmbus.wireless.WMBusMessage;
+import org.connectorio.pdk.mbus.MBusAddress;
+import org.connectorio.pdk.mbus.MBusResult;
+import org.connectorio.pdk.mbus.decoder.MBusTelegram;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class DefaultWMBusMessageDispatcher implements WMBusMessageDispatcher {
-  private final Logger logger = LoggerFactory.getLogger(DefaultWMBusMessageDispatcher.class);
 
-  private final Map<SecondaryAddress, List<WMBusMessageListener>> listenrMap = new ConcurrentHashMap<>();
+  private final Logger logger = LoggerFactory.getLogger(DefaultWMBusMessageDispatcher.class);
+  private final Map<Long, List<WMBusMessageListener>> listeners = new ConcurrentHashMap<>();
 
   @Override
-  public void dispatch(WMBusMessage message) {
-    dispatch(WMBusMessageListener.WILDCARD_ADDRESS, message);
-    dispatch(message.getSecondaryAddress(), message);
+  public void dispatch(MBusTelegram telegram) {
+    logger.debug("Received telegram from {}", telegram.getAddress());
+    for (WMBusMessageListener listener : listeners(WMBusMessageListener.WILDCARD_ADDRESS.toLong())) {
+      listener.onMessage(telegram);
+    }
+    for (WMBusMessageListener listener : listeners(telegram.getAddress().toLong())) {
+      listener.onMessage(telegram);
+    }
+  }
+
+  @Override
+  public void reject(MBusResult result, MBusAddress sender) {
+    logger.debug("Could not decode message from {}: {}", sender, result);
+    for (WMBusMessageListener listener : listeners(WMBusMessageListener.WILDCARD_ADDRESS.toLong())) {
+      listener.onRejected(result, sender);
+    }
+    for (WMBusMessageListener listener : listeners(sender.toLong())) {
+      listener.onRejected(result, sender);
+    }
   }
 
   @Override
   public void attach(WMBusMessageListener listener) {
-    SecondaryAddress address = listener.getAddress();
-
-    if (!listenrMap.containsKey(address)) {
-      listenrMap.put(address, new ArrayList<>());
-    }
-    logger.info("Registered message listener for address {}", HexUtils.bytesToHex(address.asByteArray()));
-    listenrMap.get(address).add(listener);
+    MBusAddress address = listener.getAddress();
+    listeners.computeIfAbsent(address.toLong(), key -> new CopyOnWriteArrayList<>()).add(listener);
+    logger.info("Registered message listener for address {}", address);
   }
 
   @Override
   public void detach(WMBusMessageListener listener) {
-    SecondaryAddress address = listener.getAddress();
-
-    if (listenrMap.containsKey(address)) {
-      List<WMBusMessageListener> listeners = listenrMap.get(address);
-      if (listeners.remove(listener)) {
-        logger.info("Removed message listener for address {}", HexUtils.bytesToHex(address.asByteArray()));
-        if (listeners.isEmpty()) {
-          // flush key
-          listenrMap.remove(address);
-        }
-      }
+    MBusAddress address = listener.getAddress();
+    List<WMBusMessageListener> registered = listeners.get(address.toLong());
+    if (registered != null && registered.remove(listener)) {
+      logger.info("Removed message listener for address {}", address);
+      listeners.computeIfPresent(address.toLong(), (key, value) -> value.isEmpty() ? null : value);
     }
   }
 
-  private void dispatch(SecondaryAddress address, WMBusMessage message) {
-    List<WMBusMessageListener> listeners = listenrMap.get(address);
-    if (listeners != null && !listeners.isEmpty()) {
-      for (WMBusMessageListener listener : listeners) {
-        listener.onMessage(message);
-      }
-    }
+  private List<WMBusMessageListener> listeners(long address) {
+    return listeners.getOrDefault(address, List.of());
   }
+
 }

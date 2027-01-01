@@ -19,7 +19,7 @@ package org.connectorio.addons.binding.mbus.internal.discovery;
 
 import org.openhab.core.config.discovery.DiscoveryResult;
 import org.openhab.core.thing.ThingUID;
-import org.openmuc.jmbus.VariableDataStructure;
+import org.connectorio.pdk.mbus.decoder.MBusTelegram;
 
 /**
  * Central entry point to discovery sub-framework which allows to customize device to handler mapping.
@@ -36,11 +36,11 @@ public interface DiscoveryCoordinator {
    *
    * @param bridgeUID Identification of interface which provided message.
    * @param timeToLive Time to live for discovery result.
-   * @param message Received M-Bus telegram.
+   * @param telegram Received M-Bus telegram, valid only during the call.
    * @return Null if discovery of thing handler have failed, otherwise a complete discovery result
    * ready to be passed to upper discovery layers.
    */
-  DiscoveryResult discover(ThingUID bridgeUID, long timeToLive, VariableDataStructure message);
+  DiscoveryResult discover(ThingUID bridgeUID, long timeToLive, MBusTelegram telegram);
 
 
 }

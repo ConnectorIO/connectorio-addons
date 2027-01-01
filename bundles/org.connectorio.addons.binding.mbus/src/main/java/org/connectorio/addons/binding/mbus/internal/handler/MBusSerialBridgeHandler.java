@@ -17,60 +17,32 @@
  */
 package org.connectorio.addons.binding.mbus.internal.handler;
 
-import java.util.concurrent.CompletableFuture;
 import org.connectorio.addons.binding.mbus.config.SerialBridgeConfig;
 import org.connectorio.addons.binding.mbus.internal.discovery.DiscoveryCoordinator;
-import org.connectorio.addons.binding.mbus.internal.transport.serial.SerialTransportBuilder;
+import org.connectorio.addons.io.transport.mbus.OpenHABSerialTransport;
+import org.connectorio.addons.io.transport.mbus.SerialSettingsMapper;
+import org.connectorio.pdk.mbus.transport.MBusTransport;
+import org.connectorio.pdk.mbus.transport.SerialMBusTransport;
 import org.openhab.core.io.transport.serial.SerialPortManager;
 import org.openhab.core.thing.Bridge;
-import org.openhab.core.thing.ChannelUID;
-import org.openhab.core.thing.ThingStatus;
-import org.openhab.core.thing.ThingStatusDetail;
-import org.openhab.core.types.Command;
-import org.openmuc.jmbus.MBusAdapterConnectionBuilder;
-import org.openmuc.jmbus.MBusConnection;
 
 public class MBusSerialBridgeHandler extends MBusBridgeBaseHandler<SerialBridgeConfig> implements MBusBridgeHandler<SerialBridgeConfig> {
 
   private final SerialPortManager serialPortManager;
-  private final DiscoveryCoordinator discoveryCoordinator;
 
   public MBusSerialBridgeHandler(Bridge bridge, SerialPortManager serialPortManager, DiscoveryCoordinator discoveryCoordinator) {
     super(bridge, discoveryCoordinator);
-
     this.serialPortManager = serialPortManager;
-    this.discoveryCoordinator = discoveryCoordinator;
   }
 
   @Override
-  protected CompletableFuture<MBusConnection> initializeConnection() {
-    CompletableFuture<MBusConnection> connection = new CompletableFuture<>();
+  protected MBusTransport createTransport() {
     SerialBridgeConfig config = getConfigAs(SerialBridgeConfig.class);
-
     if (config.serialPort == null || config.serialPort.trim().isEmpty()) {
-      updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR, "Serial port must be set");
-      return connection;
+      throw new IllegalArgumentException("Serial port must be set");
     }
-
-    scheduler.execute(new Runnable() {
-      @Override
-      public void run() {
-        SerialBridgeConfig config = getConfigAs(SerialBridgeConfig.class);
-        SerialTransportBuilder builder = new SerialTransportBuilder(serialPortManager, config.serialPort, new MBusAdapterConnectionBuilder());
-        builder.setSerialPortConfig(config);
-        try {
-          connection.complete(builder.build());
-        } catch (Exception e) {
-          connection.completeExceptionally(e);
-        }
-      }
-    });
-    return connection;
-  }
-
-  @Override
-  public void handleCommand(ChannelUID channelUID, Command command) {
-
+    OpenHABSerialTransport port = new OpenHABSerialTransport(serialPortManager, config.serialPort.trim());
+    return new SerialMBusTransport(port, port, SerialSettingsMapper.map(config, SerialMBusTransport.DEFAULT_SETTINGS));
   }
 
   @Override

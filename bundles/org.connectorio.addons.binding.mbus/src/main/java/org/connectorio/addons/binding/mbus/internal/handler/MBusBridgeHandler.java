@@ -22,11 +22,11 @@ import java.util.concurrent.CompletionStage;
 import org.connectorio.addons.binding.handler.polling.PollingBridgeHandler;
 import org.connectorio.addons.binding.mbus.config.BridgeConfig;
 import org.connectorio.addons.binding.mbus.internal.discovery.DiscoveryCoordinator;
-import org.openmuc.jmbus.MBusConnection;
+import org.connectorio.pdk.mbus.wired.MBusMaster;
 
 public interface MBusBridgeHandler<C extends BridgeConfig> extends PollingBridgeHandler<C> {
 
-  CompletableFuture<MBusConnection> getConnection();
+  CompletableFuture<MBusMaster> getConnection();
 
   CompletionStage<DiscoveryCoordinator> getDiscoveryCoordinator();
 

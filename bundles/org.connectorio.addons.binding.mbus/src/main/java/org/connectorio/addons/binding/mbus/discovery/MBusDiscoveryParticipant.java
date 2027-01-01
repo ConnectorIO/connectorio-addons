@@ -20,8 +20,7 @@ package org.connectorio.addons.binding.mbus.discovery;
 import java.util.Optional;
 import org.openhab.core.config.discovery.DiscoveryResult;
 import org.openhab.core.thing.ThingUID;
-import org.openmuc.jmbus.SecondaryAddress;
-import org.openmuc.jmbus.VariableDataStructure;
+import org.connectorio.pdk.mbus.decoder.MBusTelegram;
 
 /**
  * M-Bus Discovery Participant can be used to provide custom thing type mapping for specific M-Bus
@@ -46,10 +45,10 @@ public interface MBusDiscoveryParticipant {
    *
    * @param bridgeUID Bridge identifier.
    * @param timeToLive Time to live for discovery result.
-   * @param message Received message.
+   * @param telegram Received telegram. It is valid only during the call, implementations must copy what they keep.
    * @return An empty optional if no custom mapping is possible with this participant, otherwise a
    * specific discovery result which should be used to create a new thing after acceptance by end user.
    */
-  Optional<DiscoveryResult> discover(ThingUID bridgeUID, long timeToLive, VariableDataStructure message);
+  Optional<DiscoveryResult> discover(ThingUID bridgeUID, long timeToLive, MBusTelegram telegram);
 
 }

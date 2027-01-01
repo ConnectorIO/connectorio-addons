@@ -1,7 +1,7 @@
 ---
 things:
 - kind: "Bridge"
-  UID: "co7io-wmbus:serial-jrxtx:radio1"
+  UID: "co7io-wmbus:serial:radio1"
   label: "Serial Interface"
   configuration:
     serialPort: "/dev/ttyS3"

@@ -17,20 +17,13 @@
  */
 package org.connectorio.addons.binding.wmbus.internal.handler;
 
-import java.io.IOException;
-import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
-import org.connectorio.addons.binding.wmbus.dispatch.WMBusMessageDispatcher;
+import java.util.function.Function;
 import org.connectorio.addons.binding.wmbus.internal.config.TcpBridgeConfig;
 import org.connectorio.addons.binding.wmbus.internal.discovery.DiscoveryCoordinator;
-import org.connectorio.addons.binding.wmbus.internal.transport.WMBusMessageListenerAdapter;
+import org.connectorio.addons.io.transport.mbus.TcpTransport;
+import org.connectorio.pdk.mbus.wireless.WMBusTransport;
 import org.openhab.core.thing.Bridge;
-import org.openhab.core.thing.ThingStatus;
-import org.openhab.core.thing.ThingStatusDetail;
-import org.openmuc.jmbus.wireless.WMBusConnection;
-import org.openmuc.jmbus.wireless.WMBusConnection.WMBusTcpBuilder;
 
 public class WMBusTcpBridgeHandler extends WMBusBridgeBaseHandler<TcpBridgeConfig> {
 
@@ -39,42 +32,17 @@ public class WMBusTcpBridgeHandler extends WMBusBridgeBaseHandler<TcpBridgeConfi
   }
 
   @Override
-  protected CompletableFuture<WMBusConnection> initializeConnection(WMBusMessageDispatcher dispatcher, Consumer<IOException> reconnect) {
-    CompletableFuture<WMBusConnection> connection = new CompletableFuture<>();
-    scheduler.execute(new Runnable() {
-      @Override
-      public void run() {
-        TcpBridgeConfig config = getConfigAs(TcpBridgeConfig.class);
-        if (config.manufacturer == null) {
-          updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR, "Missing manufacturer");
-          return;
-        }
-        if (config.hostAddress == null || config.hostAddress.trim().isEmpty()) {
-          updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR, "Missing host address");
-          return;
-        }
-        if (config.port == 0) {
-          updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR, "Missing port number");
-          return;
-        }
-
-        WMBusMessageListenerAdapter listener = new WMBusMessageListenerAdapter(dispatcher, reconnect);
-        WMBusTcpBuilder builder = new WMBusTcpBuilder(
-          config.manufacturer, listener, config.hostAddress.trim(), config.port
-        );
-        int timeout = Optional.of(config.connectionTimeout)
-          .filter(val -> val > 0)
-          .map(val -> (int) TimeUnit.SECONDS.toMillis(val))
-          .orElse(10000);
-        builder.setConnectionTimeout(timeout);
-        try {
-          connection.complete(builder.build());
-        } catch (Exception e) {
-          connection.completeExceptionally(e);
-        }
-      }
-    });
-    return connection;
+  protected WMBusTransport createTransport() {
+    TcpBridgeConfig config = getConfigAs(TcpBridgeConfig.class);
+    if (config.hostAddress == null || config.hostAddress.trim().isEmpty()) {
+      throw new IllegalArgumentException("Missing host address");
+    }
+    if (config.port <= 0) {
+      throw new IllegalArgumentException("Missing port number");
+    }
+    int timeout = (int) TimeUnit.SECONDS.toMillis(config.connectionTimeout > 0 ? config.connectionTimeout : 10);
+    TcpTransport port = new TcpTransport(config.hostAddress.trim(), config.port, timeout);
+    return transportFactory.create(config, port, Function.identity());
   }
 
 }

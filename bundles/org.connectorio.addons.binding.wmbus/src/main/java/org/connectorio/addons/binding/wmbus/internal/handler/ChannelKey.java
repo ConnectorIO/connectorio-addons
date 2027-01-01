@@ -18,6 +18,8 @@
 package org.connectorio.addons.binding.wmbus.internal.handler;
 
 import java.util.Arrays;
+import org.connectorio.addons.io.transport.mbus.data.RecordHeader;
+import org.connectorio.pdk.mbus.decoder.MBusRecord;
 import org.openhab.core.util.HexUtils;
 
 public class ChannelKey {
@@ -32,6 +34,18 @@ public class ChannelKey {
   public ChannelKey(byte[] dib, byte[] vib) {
     this.dib = dib;
     this.vib = vib;
+  }
+
+  public static ChannelKey of(MBusRecord record) {
+    return new ChannelKey(RecordHeader.dib(record), RecordHeader.vib(record));
+  }
+
+  public String getDib() {
+    return HexUtils.bytesToHex(dib);
+  }
+
+  public String getVib() {
+    return HexUtils.bytesToHex(vib);
   }
 
   public String asString() {

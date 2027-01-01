@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <things xmlns="http://connectorio.com/xmlns/managed/things">
 
-  <bridge type="co7io-wmbus:serial-jrxtx" label="Radio interface">
+  <bridge type="co7io-wmbus:serial" label="Radio interface">
     <id>radio1</id>
     <config>
       <serialPort>/dev/ttyS3</serialPort>
@@ -11,7 +11,7 @@
 
   <thing type="co7io-wmbus:device" label="Kamstrup Multical">
     <id>heatMeter1</id>
-    <bridge>co7io-wmbus:serial-jrxtx:radio1</bridge>
+    <bridge>co7io-wmbus:serial:radio1</bridge>
     <config>
       <serialNumber>01234</serialNumber>
       <manufacturer>KAM</manufacturer>
@@ -40,7 +40,7 @@
 
   <thing type="co7io-wmbus:device" label="Techem ultra">
     <id>heatMeter2</id>
-    <bridge>co7io-wmbus:serial-jrxtx:radio1</bridge>
+    <bridge>co7io-wmbus:serial:radio1</bridge>
     <config>
       <serialNumber>43210</serialNumber>
       <manufacturer>TCH</manufacturer>

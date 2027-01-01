@@ -55,6 +55,6 @@ jobs:
         co7io-public-snapshots:https://repository.connectorio.cloud
       deploy: ${{ github.event.pull_request.head.repo.fork == false }}
       skip_test_publish: ${{ github.event.pull_request.head.repo.fork == true }}
-      additional_profiles: 'thing4,openhab'
+      additional_profiles: 'thing4,openhab,co7io-snapshots'
       additional_options: ${{ needs.reactor.outputs.additional_options }}
       master_branch: '5'

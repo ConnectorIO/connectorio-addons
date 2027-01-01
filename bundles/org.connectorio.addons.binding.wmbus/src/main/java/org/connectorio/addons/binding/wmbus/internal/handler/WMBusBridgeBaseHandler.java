@@ -22,35 +22,43 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
 import org.connectorio.addons.binding.handler.GenericBridgeHandlerBase;
 import org.connectorio.addons.binding.wmbus.dispatch.WMBusMessageDispatcher;
-import org.connectorio.addons.binding.wmbus.internal.KeyStore;
 import org.connectorio.addons.binding.wmbus.internal.config.BridgeConfig;
 import org.connectorio.addons.binding.wmbus.internal.discovery.DiscoveryCoordinator;
 import org.connectorio.addons.binding.wmbus.internal.discovery.WMBusDiscoveryService;
 import org.connectorio.addons.binding.wmbus.internal.dispatch.DefaultWMBusMessageDispatcher;
-import org.connectorio.addons.binding.wmbus.internal.security.MutableKeyStore;
+import org.connectorio.pdk.mbus.MBusAddress;
+import org.connectorio.pdk.mbus.MBusHandler;
+import org.connectorio.pdk.mbus.MBusResult;
+import org.connectorio.pdk.mbus.decoder.MBusTelegram;
+import org.connectorio.pdk.mbus.security.MBusKeyStore;
+import org.connectorio.pdk.mbus.wireless.WMBusReceiver;
+import org.connectorio.pdk.mbus.wireless.WMBusTransport;
 import org.openhab.core.thing.Bridge;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.ThingStatus;
 import org.openhab.core.thing.ThingStatusDetail;
 import org.openhab.core.thing.binding.ThingHandlerService;
 import org.openhab.core.types.Command;
-import org.openmuc.jmbus.wireless.WMBusConnection;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public abstract class WMBusBridgeBaseHandler<C extends BridgeConfig> extends GenericBridgeHandlerBase<C>
-  implements WMBusBridgeHandler<C> {
+  implements WMBusBridgeHandler<C>, MBusHandler {
+
+  private static final long RECONNECT_DELAY = 5L;
 
   private final Logger logger = LoggerFactory.getLogger(getClass());
-
-  private CompletableFuture<WMBusConnection> connection;
-  private CompletableFuture<WMBusMessageDispatcher> dispatcher = new CompletableFuture<>();
-
+  private final MBusKeyStore keyStore = new MBusKeyStore();
+  private final DefaultWMBusMessageDispatcher messageDispatcher = new DefaultWMBusMessageDispatcher();
+  private final CompletableFuture<WMBusMessageDispatcher> dispatcher = new CompletableFuture<>();
+  protected final WMBusTransportFactory transportFactory = new WMBusTransportFactory();
   protected final DiscoveryCoordinator discoveryCoordinator;
+
+  private volatile WMBusTransport transport;
+  private volatile WMBusReceiver receiver;
+  private volatile boolean disposed;
 
   public WMBusBridgeBaseHandler(Bridge bridge, DiscoveryCoordinator discoveryCoordinator) {
     super(bridge);
@@ -59,56 +67,97 @@ public abstract class WMBusBridgeBaseHandler<C extends BridgeConfig> extends Gen
 
   @Override
   public void initialize() {
-    DefaultWMBusMessageDispatcher messageDispatcher = new DefaultWMBusMessageDispatcher();
-    BiConsumer<WMBusConnection, Throwable> callback = (connection, error) -> {
-      if (error != null) {
-        logger.error("Could not open serial connection", error);
-        updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, "Could not open port");
-        return;
-      }
-      updateStatus(ThingStatus.ONLINE);
-      dispatcher.complete(messageDispatcher);
-    };
-
-    open(callback, messageDispatcher, new Consumer<>() {
-      @Override
-      public void accept(IOException e) {
-        updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, "Error in receiver thread " + e.getMessage());
-        WMBusConnection connection = WMBusBridgeBaseHandler.this.connection.getNow(null);
-        if (connection != null) {
-          try {
-            connection.close();
-          } catch (IOException ex) {
-            logger.warn("Failed to close connection", e);
-          }
-        }
-
-        open(callback, messageDispatcher, this);
-      }
-    });
+    disposed = false;
+    updateStatus(ThingStatus.UNKNOWN);
+    scheduler.execute(this::connect);
   }
 
-  private void open(BiConsumer<WMBusConnection, Throwable> callback, WMBusMessageDispatcher dispatcher, Consumer<IOException> reconnect) {
-    scheduler.schedule(new Runnable() {
-      @Override
-      public void run() {
-        connection = initializeConnection(dispatcher, reconnect);
-        connection.whenComplete(callback);
+  private void connect() {
+    if (disposed) {
+      return;
+    }
+    WMBusTransport transport;
+    try {
+      transport = createTransport();
+    } catch (IllegalArgumentException e) {
+      updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR, e.getMessage());
+      return;
+    }
+
+    WMBusReceiver receiver = new WMBusReceiver(transport, keyStore, this);
+    try {
+      receiver.open();
+    } catch (IOException e) {
+      logger.warn("Could not open receiver {}", transport, e);
+      failed(receiver, e);
+      return;
+    }
+    this.transport = transport;
+    this.receiver = receiver;
+    updateStatus(ThingStatus.ONLINE);
+    dispatcher.complete(messageDispatcher);
+
+    Thread thread = new Thread(() -> {
+      try {
+        receiver.run();
+      } catch (IOException e) {
+        logger.warn("Error while receiving data from {}", transport, e);
+        failed(receiver, e);
       }
-    }, 5L, TimeUnit.SECONDS);
+    }, "wmbus-receiver-" + getThing().getUID().getId());
+    thread.setDaemon(true);
+    thread.start();
   }
 
-  protected abstract CompletableFuture<WMBusConnection> initializeConnection(WMBusMessageDispatcher dispatcher, Consumer<IOException> reconnect);
+  private void failed(WMBusReceiver receiver, IOException error) {
+    close(receiver);
+    if (disposed) {
+      return;
+    }
+    updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, "Error in receiver: " + error.getMessage());
+    scheduler.schedule(this::connect, RECONNECT_DELAY, TimeUnit.SECONDS);
+  }
+
+  /**
+   * Creates transport for bridge configuration.
+   *
+   * @throws IllegalArgumentException when configuration is not valid.
+   */
+  protected abstract WMBusTransport createTransport();
 
   @Override
   public void dispose() {
-    if (connection.isDone()) {
-      try {
-        connection.get().close();
-      } catch (Exception e) {
-        logger.error("Failed to close serial connection", e);
-      }
+    disposed = true;
+    close(receiver);
+    receiver = null;
+    transport = null;
+  }
+
+  private void close(WMBusReceiver receiver) {
+    if (receiver == null) {
+      return;
     }
+    try {
+      receiver.close();
+    } catch (IOException e) {
+      logger.debug("Failed to close receiver", e);
+    }
+  }
+
+  @Override
+  public void onTelegram(MBusTelegram telegram) {
+    messageDispatcher.dispatch(telegram);
+  }
+
+  @Override
+  public void onRejected(MBusResult result, MBusAddress sender) {
+    messageDispatcher.reject(result, sender);
+  }
+
+  @Override
+  public double getSignalStrength(MBusTelegram telegram) {
+    WMBusTransport transport = this.transport;
+    return transport == null ? Double.NaN : transport.getSignalStrength(telegram.getTrailer());
   }
 
   @Override
@@ -120,7 +169,6 @@ public abstract class WMBusBridgeBaseHandler<C extends BridgeConfig> extends Gen
 
   @Override
   public void handleCommand(ChannelUID channelUID, Command command) {
-
   }
 
   @Override
@@ -128,12 +176,14 @@ public abstract class WMBusBridgeBaseHandler<C extends BridgeConfig> extends Gen
     return dispatcher;
   }
 
-  public CompletableFuture<KeyStore> getKeyStore() {
-    return connection.thenApply(MutableKeyStore::new);
+  @Override
+  public MBusKeyStore getKeyStore() {
+    return keyStore;
   }
 
+  @Override
   public CompletableFuture<DiscoveryCoordinator> getDiscoveryCoordinator() {
-    return connection.thenApply(connection -> this.discoveryCoordinator);
+    return dispatcher.thenApply(connection -> this.discoveryCoordinator);
   }
 
 }

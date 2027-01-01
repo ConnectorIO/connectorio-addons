@@ -20,6 +20,7 @@
   xmlns:thing="https://openhab.org/schemas/thing-description/v1.0.0"
   xsi:schemaLocation="https://openhab.org/schemas/thing-description/v1.0.0 https://openhab.org/schemas/thing-description-1.0.0.xsd">
 
+
   <bridge-type id="serial">
     <label>Serial Bridge</label>
     <description>The M-Bus Serial bridge allows to poll data using compatible serial interfaces.</description>
@@ -31,8 +32,8 @@
       </parameter-group>
       <parameter-group name="serial">
         <label>Serial port settings</label>
-        <description>Settings related to hardware adapter communication. Most common mode is Data Bits: 8, parity: none, stop bits: 1.
-          Baud rate depends on manufacturer - use 19200 for Radio Crafts, 9600 for Amber Wireless and  57600 for IMST.
+        <description>Settings related to hardware adapter communication. M-Bus uses 2400 baud, 8 data bits, even parity
+          and one stop bit unless meters were configured otherwise. Leave settings empty to use these defaults.
         </description>
       </parameter-group>
 
@@ -41,15 +42,13 @@
         <description>Serial interface port.</description>
         <context>serial-port</context>
       </parameter>
-      <parameter name="baudRate" type="integer" required="true" groupName="serial">
+      <parameter name="baudRate" type="integer" groupName="serial">
         <label>Baud rate</label>
-        <description>Baud rate for serial connection.</description>
-        <default>9600</default>
+        <description>Baud rate for serial connection, 2400 if not set.</description>
       </parameter>
-      <parameter name="dataBits" type="text" required="true" groupName="serial">
-        <label>Baud rate</label>
-        <description>Data bits in each serial transmission.</description>
-        <default>DATABITS_8</default>
+      <parameter name="dataBits" type="text" groupName="serial">
+        <label>Data bits</label>
+        <description>Data bits in each serial transmission, 8 if not set.</description>
         <options>
           <option value="DATABITS_5">5</option>
           <option value="DATABITS_6">6</option>
@@ -57,20 +56,18 @@
           <option value="DATABITS_8">8</option>
         </options>
       </parameter>
-      <parameter name="stopBits" type="text" required="true" groupName="serial">
-        <label>Baud rate</label>
-        <description>Stop bits after transmission.</description>
-        <default>STOPBITS_1</default>
+      <parameter name="stopBits" type="text" groupName="serial">
+        <label>Stop bits</label>
+        <description>Stop bits after transmission, 1 if not set.</description>
         <options>
           <option value="STOPBITS_1">1</option>
           <option value="STOPBITS_2">2</option>
           <option value="STOPBITS_1_5">1.5</option>
         </options>
       </parameter>
-      <parameter name="parity" type="text" required="true" groupName="serial">
+      <parameter name="parity" type="text" groupName="serial">
         <label>Parity</label>
-        <description>Parity of serial transmission.</description>
-        <default>PARITY_NONE</default>
+        <description>Parity of serial transmission, even if not set.</description>
         <options>
           <option value="PARITY_NONE">NONE</option>
           <option value="PARITY_ODD">ODD</option>
@@ -80,35 +77,79 @@
         </options>
       </parameter>
 
-      <parameter name="discoverDevices" type="boolean" groupName="discovery">
-        <label>Discover devices</label>
-        <description>Turn on or off discovery of new devices for this interface.</description>
-        <default>true</default>
-      </parameter>
       <parameter name="discoveryTimeToLive" type="integer" groupName="discovery" min="-1">
         <label>Time to live</label>
         <description>
           Time to live (TTL) in minutes for discovered elements. After passing of TTL element will be removed, possibly re-discovered when appears again.
-          This setting can be used to discard invalid records produced by unstable radio interface.
-          Please note that some devices may have irregular communication schedule.
           Value of -1 disables time to live.
           Common values are 60 (one hour) and 1440 (one day).
         </description>
         <default>-1</default>
         <unitLabel>m</unitLabel>
       </parameter>
-      <parameter name="discoveryMethod" type="text" groupName="discovery" multiple="true">
+      <parameter name="discoveryMethod" type="text" groupName="discovery">
         <label>Discovery method</label>
-        <description>Scan method used for discovery of devices connected to this M-Bus bridge.</description>
+        <description>Scan method used for discovery of devices connected to this M-Bus bridge. Discovery is disabled if not set.</description>
         <options>
           <option value="PRIMARY">Scan primary (fast)</option>
           <option value="SECONDARY">Scan secondary (long)</option>
         </options>
       </parameter>
-      <parameter name="wildcardMask" type="text" groupName="discovery">
-        <label>Wildcard mask</label>
-        <description>Address mask (in hex format) used to scan secondary addresses on the bus. Used only if 'Secondary address' scan is enabled.</description>
-        <default>ffffffff</default>
+
+      <parameter name="refreshInterval" type="integer" required="false">
+        <label>Refresh interval</label>
+        <description>Time between poll cycles.</description>
+        <default>1000</default>
+        <unitLabel>ms</unitLabel>
+      </parameter>
+    </config-description>
+  </bridge-type>
+
+  <bridge-type id="tcp">
+    <label>TCP Bridge</label>
+    <description>The M-Bus bridge which reaches meters through serial to TCP gateway (ser2net or similar).</description>
+
+    <config-description>
+      <parameter-group name="discovery">
+        <label>Discovery</label>
+        <description>Control options for behavior of device discovery.</description>
+      </parameter-group>
+      <parameter-group name="tcp">
+        <label>TCP connection settings</label>
+        <description>Settings related to TCP transport. Serial line settings are managed by the gateway.</description>
+      </parameter-group>
+
+      <parameter name="hostAddress" type="text" required="true" groupName="tcp">
+        <label>Host address</label>
+        <description>Address of gateway.</description>
+        <context>network-address</context>
+      </parameter>
+      <parameter name="port" type="integer" required="true" groupName="tcp">
+        <label>Port</label>
+        <description>Port number of gateway.</description>
+      </parameter>
+      <parameter name="connectionTimeout" type="integer" groupName="tcp">
+        <label>Connection timeout</label>
+        <description>Maximum time required to establish connection with host.</description>
+        <default>10</default>
+        <unitLabel>s</unitLabel>
+      </parameter>
+
+      <parameter name="discoveryTimeToLive" type="integer" groupName="discovery" min="-1">
+        <label>Time to live</label>
+        <description>
+          Time to live (TTL) in minutes for discovered elements. Value of -1 disables time to live.
+        </description>
+        <default>-1</default>
+        <unitLabel>m</unitLabel>
+      </parameter>
+      <parameter name="discoveryMethod" type="text" groupName="discovery">
+        <label>Discovery method</label>
+        <description>Scan method used for discovery of devices connected to this M-Bus bridge. Discovery is disabled if not set.</description>
+        <options>
+          <option value="PRIMARY">Scan primary (fast)</option>
+          <option value="SECONDARY">Scan secondary (long)</option>
+        </options>
       </parameter>
 
       <parameter name="refreshInterval" type="integer" required="false">

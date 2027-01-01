@@ -1,4 +1,4 @@
-Bridge co7io-wmbus:serial-jrxtx:radio1 "Serial Interface" [ serialPort="/dev/ttyS3", manufacturer="AMBER" ] { // <1>
+Bridge co7io-wmbus:serial:radio1 "Serial Interface" [ serialPort="/dev/ttyS3", manufacturer="AMBER" ] { // <1>
 
   Thing device heatMeter1 "Kamstrup Multical" [ serialNumber="01234", manufacturer="KAM", version="3", deviceType="HEAT_METER" ] { // <2>
     Type number : power "Heat power" [ dib="AO", vib="10" ]  // <3>

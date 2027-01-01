@@ -27,7 +27,7 @@ import java.util.TreeSet;
 import org.connectorio.addons.binding.mbus.discovery.MBusDiscoveryParticipant;
 import org.openhab.core.config.discovery.DiscoveryResult;
 import org.openhab.core.thing.ThingUID;
-import org.openmuc.jmbus.VariableDataStructure;
+import org.connectorio.pdk.mbus.decoder.MBusTelegram;
 import org.osgi.framework.Constants;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
@@ -40,9 +40,9 @@ public class ChainedDiscoveryCoordinator implements DiscoveryCoordinator {
   ));
 
   @Override
-  public DiscoveryResult discover(ThingUID bridgeUID, long timeToLive, VariableDataStructure message) {
+  public DiscoveryResult discover(ThingUID bridgeUID, long timeToLive, MBusTelegram telegram) {
     for (DiscovererEntry entry : discoveryEntries) {
-      Optional<DiscoveryResult> result = entry.getParticipant().discover(bridgeUID, timeToLive, message);
+      Optional<DiscoveryResult> result = entry.getParticipant().discover(bridgeUID, timeToLive, telegram);
       if (result.isPresent()) {
         return result.get();
       }

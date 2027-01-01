@@ -18,18 +18,24 @@
 package org.connectorio.addons.binding.wmbus.internal.handler;
 
 import java.util.concurrent.CompletableFuture;
-import org.connectorio.addons.binding.config.Configuration;
 import org.connectorio.addons.binding.handler.GenericBridgeHandler;
 import org.connectorio.addons.binding.wmbus.dispatch.WMBusMessageDispatcher;
-import org.connectorio.addons.binding.wmbus.internal.KeyStore;
 import org.connectorio.addons.binding.wmbus.internal.config.BridgeConfig;
 import org.connectorio.addons.binding.wmbus.internal.discovery.DiscoveryCoordinator;
+import org.connectorio.pdk.mbus.decoder.MBusTelegram;
+import org.connectorio.pdk.mbus.security.MBusKeyStore;
 
 public interface WMBusBridgeHandler<T extends BridgeConfig> extends GenericBridgeHandler<T> {
 
   CompletableFuture<WMBusMessageDispatcher> getDispatcher();
 
-  CompletableFuture<KeyStore> getKeyStore();
+  MBusKeyStore getKeyStore();
 
   CompletableFuture<DiscoveryCoordinator> getDiscoveryCoordinator();
+
+  /**
+   * @return signal strength of received telegram in dBm or {@link Double#NaN} if it is not known.
+   */
+  double getSignalStrength(MBusTelegram telegram);
+
 }

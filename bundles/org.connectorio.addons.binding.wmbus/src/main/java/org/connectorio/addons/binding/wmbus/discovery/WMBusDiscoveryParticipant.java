@@ -18,20 +18,11 @@
 package org.connectorio.addons.binding.wmbus.discovery;
 
 import java.util.Optional;
+import org.connectorio.pdk.mbus.MBusAddress;
+import org.connectorio.pdk.mbus.decoder.MBusTelegram;
 import org.openhab.core.config.discovery.DiscoveryResult;
 import org.openhab.core.thing.ThingUID;
-import org.openmuc.jmbus.wireless.WMBusMessage;
 
-/**
- * WM-Bus Discovery Participant can be used to provide custom thing type mapping for specific WM-Bus
- * devices.
- *
- * By default, binding will attempt to use standard encoding scheme which may not be valid for all cases.
- * Use this extension point to handle devices which rely on manufacturer specific data blocks.
- *
- * Registered participants are sorted using service.ranking priority. One with higher priority will be
- * used first. Next handlers are called only if current participant returns empty result.
- */
 public interface WMBusDiscoveryParticipant {
 
   /**
@@ -42,10 +33,12 @@ public interface WMBusDiscoveryParticipant {
    *
    * @param bridgeUID Bridge identifier.
    * @param timeToLive Time to live for discovery result.
-   * @param message Received message.
+   * @param address Address of device, valid only during the call.
+   * @param telegram Received telegram, valid only during the call. Null if message could not be decoded, for example
+   *   when it is encrypted and key is not known yet.
    * @return An empty optional if no custom mapping is possible with this participant, otherwise a
    * specific discovery result which should be used to create a new thing after acceptance by end user.
    */
-  Optional<DiscoveryResult> discover(ThingUID bridgeUID, long timeToLive, WMBusMessage message);
+  Optional<DiscoveryResult> discover(ThingUID bridgeUID, long timeToLive, MBusAddress address, MBusTelegram telegram);
 
 }

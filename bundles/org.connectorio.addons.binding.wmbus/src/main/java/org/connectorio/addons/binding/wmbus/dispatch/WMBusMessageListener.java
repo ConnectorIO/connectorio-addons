@@ -17,15 +17,29 @@
  */
 package org.connectorio.addons.binding.wmbus.dispatch;
 
-import org.openmuc.jmbus.SecondaryAddress;
-import org.openmuc.jmbus.wireless.WMBusMessage;
+import org.connectorio.pdk.mbus.MBusAddress;
+import org.connectorio.pdk.mbus.MBusResult;
+import org.connectorio.pdk.mbus.decoder.MBusTelegram;
 
 public interface WMBusMessageListener {
 
-  SecondaryAddress WILDCARD_ADDRESS = SecondaryAddress.newFromWMBusHeader(new byte[] {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}, 0);
+  /**
+   * Address which matches all devices, no meter uses it.
+   */
+  MBusAddress WILDCARD_ADDRESS = MBusAddress.parse("FFFFFFFF");
 
-  SecondaryAddress getAddress();
+  MBusAddress getAddress();
 
-  void onMessage(WMBusMessage message);
+  /**
+   * @param telegram received telegram, valid only during the call.
+   */
+  void onMessage(MBusTelegram telegram);
+
+  /**
+   * @param result reason why message could not be decoded.
+   * @param sender address of sender, valid only during the call.
+   */
+  default void onRejected(MBusResult result, MBusAddress sender) {
+  }
 
 }

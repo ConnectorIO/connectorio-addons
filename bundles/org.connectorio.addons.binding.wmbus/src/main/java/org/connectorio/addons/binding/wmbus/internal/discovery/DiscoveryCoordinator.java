@@ -19,7 +19,8 @@ package org.connectorio.addons.binding.wmbus.internal.discovery;
 
 import org.openhab.core.config.discovery.DiscoveryResult;
 import org.openhab.core.thing.ThingUID;
-import org.openmuc.jmbus.wireless.WMBusMessage;
+import org.connectorio.pdk.mbus.MBusAddress;
+import org.connectorio.pdk.mbus.decoder.MBusTelegram;
 
 /**
  * Central entry point to discovery sub-framework which allows to customize device to handler mapping.
@@ -31,10 +32,11 @@ public interface DiscoveryCoordinator {
    *
    * @param bridgeUID Identification of interface which provided message.
    * @param timeToLive Time to live for discovery result.
-   * @param message Received radio message.
+   * @param address Address of device.
+   * @param telegram Received telegram, null if it could not be decoded.
    * @return Null if discovery of thing handler have failed, otherwise a complete discovery result
    * ready to be passed to upper discovery layers.
    */
-  DiscoveryResult discover(ThingUID bridgeUID, long timeToLive, WMBusMessage message);
+  DiscoveryResult discover(ThingUID bridgeUID, long timeToLive, MBusAddress address, MBusTelegram telegram);
 
 }

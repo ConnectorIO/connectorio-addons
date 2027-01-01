@@ -16,7 +16,7 @@
  -
  - SPDX-License-Identifier: Apache-2.0
  -->
-<features name="co7io-binding-wmbus-${project.version}" xmlns="http://karaf.apache.org/xmlns/features/v1.6.0">
+<features name="co7io-binding-mbus-${project.version}" xmlns="http://karaf.apache.org/xmlns/features/v1.6.0">
 
   <repository>mvn:org.connectorio.addons/org.connectorio.addons.feature.io.transport.serial/${project.version}/xml/features</repository>
   <repository>mvn:org.connectorio.addons/org.connectorio.addons.feature.io.transport.mbus/${project.version}/xml/features</repository>

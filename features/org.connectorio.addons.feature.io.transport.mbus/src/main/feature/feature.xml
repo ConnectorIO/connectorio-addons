@@ -22,9 +22,12 @@
     <feature>co7io-transport-mbus</feature>
   </feature>
 
-  <feature name="co7io-transport-mbus" description="M-Bus transport." version="${project.version}">
+  <feature name="co7io-transport-mbus" description="M-Bus transport based on ConnectorIO PDK." version="${project.version}">
     <feature>co7io-transport-serial-config</feature>
-    <feature>co7io-transport-serial-jrxtx</feature>
+    <feature>openhab-runtime-base</feature>
+    <bundle start-level="80">mvn:org.connectorio.pdk/pdk-buffer/${pdk.version}</bundle>
+    <bundle start-level="80">mvn:org.connectorio.pdk/pdk-transport/${pdk.version}</bundle>
+    <bundle start-level="80">mvn:org.connectorio.pdk/pdk-mbus/${pdk.version}</bundle>
     <bundle start-level="80">mvn:org.connectorio.addons/org.connectorio.addons.io.transport.mbus/${project.version}</bundle>
   </feature>
 
