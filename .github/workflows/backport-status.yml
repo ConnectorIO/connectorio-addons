@@ -1,0 +1,58 @@
+name: Backport status
+
+# Maintains pinned "Backport status" issue with overview of backports requested via backport-<branch> labels.
+# Logic lives in .github/workflows/scripts/backport-status.js (tests: node --test .github/workflows/scripts/backport-status.test.js).
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+    inputs:
+      since_days:
+        description: 'Include pull requests merged within this many days'
+        default: '365'
+      dry_run:
+        description: 'Render overview to job summary only, do not update issue'
+        type: boolean
+        default: false
+  # backport workflow created (or failed to create) backport pull requests
+  workflow_run:
+    workflows: [ "Backport" ]
+    types: [ completed ]
+  # backport pull request got merged or closed, or backport label got removed from merged pull request
+  pull_request_target:
+    types: [ closed, unlabeled ]
+    branches: [ "master", "3.*", "4.*", "5.*" ]
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write
+
+concurrency:
+  group: backport-status
+  cancel-in-progress: true
+
+jobs:
+  status:
+    if: >-
+      github.event_name != 'pull_request_target' ||
+      (github.event.action == 'closed' && startsWith(github.event.pull_request.head.ref, 'backport-pr')) ||
+      (github.event.action == 'unlabeled' && github.event.pull_request.merged && startsWith(github.event.label.name, 'backport-'))
+    runs-on: ubuntu-latest
+    steps:
+      # pull request code is never checked out, script always comes from default branch
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # 6.0.3
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          filter: 'blob:none'
+      - name: Update backport status issue
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # 9.0.0
+        env:
+          SINCE_DAYS: ${{ inputs.since_days || '365' }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+        with:
+          script: |
+            const main = require(`${process.env.GITHUB_WORKSPACE}/.github/workflows/scripts/backport-status.js`);
+            await main({ github, context, core });
