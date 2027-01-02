@@ -41,19 +41,27 @@ import org.connectorio.bddhab.rest.client.v31.AddonsApi;
 import org.connectorio.bddhab.rest.client.v31.model.Addon;
 import org.connectorio.testcontainers.openhab.std.UserAccountCustomization;
 import org.connectorio.testcontainers.openhab.std.UserApiTokenCustomization;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.testcontainers.containers.output.Slf4jLogConsumer;
 import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.shaded.org.awaitility.Awaitility;
 import org.testcontainers.utility.MountableFile;
 
 import org.connectorio.bddhab.rest.client.ApiClient;
 import org.connectorio.testcontainers.openhab.OpenHABContainer;
 
+/**
+ * Base class for KAR installation tests.
+ *
+ * Container lifecycle is managed by Testcontainers extension, each test gets fresh container which is stopped once test
+ * completes. Do not start the container manually - containers started outside of extension are never stopped and pile
+ * up until build runs out of memory.
+ */
+@Testcontainers
 public abstract class OfflineKarInstallationTest {
 
   private final Logger logger = LoggerFactory.getLogger(getClass());
@@ -100,19 +108,19 @@ public abstract class OfflineKarInstallationTest {
     this.feature = category + "-" + addon;
   }
 
-  @Before
+  @BeforeEach
   public void installAddonKar() throws Exception {
     Pattern pattern = Pattern.compile(".*Added feature repository 'mvn:org.connectorio.addons/.*" + kar);
 
+    // container is already started by extension, log consumers registered via withLogConsumer would be ignored
     CountDownLatch latch = new CountDownLatch(1);
-    container.withLogConsumer(frame -> {
+    container.followOutput(frame -> {
       Matcher matcher = pattern.matcher(frame.getUtf8String());
       if (matcher.find()) {
         latch.countDown();
       }
     });
 
-    container.start(); // if not started yet?
     //logger.info("Debugger awaits connection at port {}", container.getMappedPort(5005));
     Integer port = container.getMappedPort(8080);
     this.client.updateBaseUri("http://localhost:" + port + "/rest");
