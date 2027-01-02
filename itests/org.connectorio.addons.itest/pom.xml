@@ -52,6 +52,12 @@
       <scope>compile</scope>
     </dependency>
     <dependency>
+      <!-- tests must run on jupiter engine, so testcontainers extension manages (and stops) containers -->
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-engine</artifactId>
+      <scope>compile</scope>
+    </dependency>
+    <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>junit-jupiter</artifactId>
       <scope>compile</scope>
